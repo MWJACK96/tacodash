@@ -1,0 +1,29 @@
+# Changelog
+
+## 0.5.0 (2026-11-30)
+### Added
+* Estimated live horsepower and torque against the factory 1GR-FE curve
+* Virtual dyno: full throttle pull to horsepower and torque curve, compared with the factory rating
+* Dyno result included in the technician report
+
+## 0.4.0 (2026-11-30)
+### Added
+* Knock event snapshots with full operating conditions
+* Freeze frame reading (mode 02), saved even after codes are cleared
+* One tap technician report: VIN, calibration ID, codes, freeze frame, knock events, last drive
+
+## 0.3.0 (2026-11-30)
+### Added
+* Drive recorder: one sample per second, condition based fuel trim summary, CSV export through the share sheet
+
+## 0.2.0 (2026-11-30)
+### Added
+* Get Started onboarding: vehicle profile, odometer, tire size correction, usage, last services
+* iPhone layout, WebBLE Safari extension support
+* California smog pre-check (MIL, readiness monitors, permanent codes)
+* Engine calibration ID check for T-SB-0044-14
+* MPG from airflow and trims, calibrated by fill ups, plus driving range
+
+## 0.1.0 (2026-11-30)
+### Added
+* First release: live dashboard, Toyota transmission temperature, trouble codes, readiness monitors, service tracker, demo mode
