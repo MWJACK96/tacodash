@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0d10">
+<title>TacoDash</title>
+<style>
+  :root{
+    --bg:#0b0d10; --panel:#15191e; --line:#262c33; --text:#e9edf1; --dim:#8b96a3;
+    --ok:#3ecf8e; --warn:#f5b13d; --bad:#ff4d4d; --accent:#5aa9ff;
+  }
+  body.day{ --bg:#f3f4f6; --panel:#ffffff; --line:#d6dae0; --text:#111418; --dim:#5b6673; }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    overscroll-behavior:none;user-select:none}
+  #app{display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+  header{display:flex;align-items:center;gap:16px;padding:10px 18px;border-bottom:1px solid var(--line)}
+  header .title{font-weight:800;letter-spacing:.08em;font-size:18px}
+  header .odo{font-weight:700;font-size:20px;margin-left:auto;font-variant-numeric:tabular-nums}
+  header .clock{font-weight:600;font-size:18px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;
+    background:var(--panel);border:1px solid var(--line);font-size:13px;font-weight:600}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--dim)}
+  .dot.on{background:var(--ok)} .dot.demo{background:var(--accent)} .dot.err{background:var(--bad)}
+  main{flex:1;overflow:auto;padding:14px 18px}
+  .page{display:none} .page.active{display:block}
+  .grid{display:grid;gap:12px}
+  .g4{grid-template-columns:repeat(4,1fr)} .g3{grid-template-columns:repeat(3,1fr)} .g2{grid-template-columns:repeat(2,1fr)}
+  @media (max-width:820px){ .g4{grid-template-columns:repeat(2,1fr)} .g3{grid-template-columns:repeat(2,1fr)} }
+  .tile{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;position:relative;min-height:120px}
+  .tile .lab{font-size:13px;font-weight:700;letter-spacing:.08em;color:var(--dim)}
+  .tile .val{font-size:52px;font-weight:800;line-height:1.1;margin-top:6px;font-variant-numeric:tabular-nums}
+  .tile .unit{font-size:18px;font-weight:600;color:var(--dim);margin-left:4px}
+  .tile .sub{font-size:13px;color:var(--dim);margin-top:2px}
+  .tile.big .val{font-size:76px}
+  #p-drive.active{display:flex;flex-direction:column;height:100%}
+  #p-drive .g2{flex:3} #p-drive .g4{flex:2}
+  #p-drive .tile{display:flex;flex-direction:column;justify-content:center}
+  #p-drive .tile.big .val{font-size:clamp(76px,13vh,150px)}
+  #p-drive .g4 .tile .val{font-size:clamp(52px,8vh,90px)}
+  .tile.warn{border-color:var(--warn);box-shadow:inset 0 0 0 2px var(--warn)}
+  .tile.warn .val{color:var(--warn)}
+  .tile.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,var(--panel));box-shadow:inset 0 0 0 2px var(--bad)}
+  .tile.bad .val{color:var(--bad)}
+  .bar{height:8px;border-radius:4px;background:var(--line);margin-top:10px;overflow:hidden}
+  .bar>i{display:block;height:100%;background:var(--accent);border-radius:4px}
+  .banner{border-radius:16px;padding:14px 18px;font-weight:700;font-size:18px;margin-bottom:12px;display:flex;align-items:center;gap:12px}
+  .banner.ok{background:var(--panel);border:1px solid var(--line);color:var(--ok)}
+  .banner.bad{background:var(--bad);color:#fff}
+  .banner small{font-weight:500;opacity:.9;font-size:14px}
+  h2{font-size:14px;letter-spacing:.1em;color:var(--dim);margin:18px 2px 10px}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+  td,th{padding:12px 14px;border-bottom:1px solid var(--line);text-align:left;font-size:16px}
+  tr:last-child td{border-bottom:none}
+  th{font-size:12px;letter-spacing:.08em;color:var(--dim)}
+  .svc{display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:center;background:var(--panel);
+    border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+  .svc .name{font-size:18px;font-weight:700}
+  .svc .meta{font-size:13px;color:var(--dim);margin-top:2px}
+  .svc .left{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;text-align:right}
+  .svc.due{border-color:var(--bad);box-shadow:inset 0 0 0 2px var(--bad)} .svc.due .left{color:var(--bad)}
+  .svc.soon .left{color:var(--warn)}
+  button{font:inherit;font-weight:700;border:none;border-radius:12px;padding:12px 18px;font-size:16px;
+    background:var(--accent);color:#04121f;cursor:pointer}
+  button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+  button.danger{background:var(--bad);color:#fff}
+  button:active{transform:scale(.97)}
+  input,select{font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);
+    background:var(--bg);color:var(--text);width:100%}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+  .muted{color:var(--dim);font-size:14px;line-height:1.45}
+  .mon{display:flex;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);font-size:16px}
+  .mon:last-child{border-bottom:none}
+  .ok{color:var(--ok)} .warnc{color:var(--warn)} .badc{color:var(--bad)}
+  pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px;max-height:220px;overflow:auto;white-space:pre-wrap;user-select:text}
+  nav{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:var(--panel);
+    padding-bottom:env(safe-area-inset-bottom)}
+  nav button{background:transparent;color:var(--dim);border-radius:0;padding:14px 4px;font-size:15px}
+  nav button.active{color:var(--text);box-shadow:inset 0 3px 0 var(--accent)}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:9;padding:20px}
+  .modal.show{display:flex}
+  .modal .card{max-width:460px;width:100%}
+  #wizard{position:fixed;inset:0;background:var(--bg);z-index:8;display:none;flex-direction:column;
+    padding:calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 18px)}
+  #wizard.show{display:flex}
+  #wizard .steps{display:flex;gap:6px;margin-bottom:22px} #wizard .steps i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+  #wizard .steps i.on{background:var(--accent)}
+  #wizard h1{font-size:28px;margin:0 0 6px} #wizard .body{flex:1;overflow:auto;max-width:560px;width:100%;margin:0 auto}
+  #wizard .foot{display:flex;gap:10px;max-width:560px;width:100%;margin:14px auto 0} #wizard .foot button{flex:1}
+  #wizard label{display:block;font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--dim);margin:14px 0 6px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .choice{display:block;width:100%;text-align:left;background:var(--panel);color:var(--text);border:1px solid var(--line);margin-bottom:10px;padding:14px 16px}
+  .choice.on{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+  .choice small{display:block;color:var(--dim);font-weight:500;margin-top:3px;font-size:14px}
+  @media (max-width:600px){
+    header{gap:10px;padding:8px 12px} header .title{display:none}
+    header .odo{font-size:17px} header .clock{font-size:15px}
+    main{padding:10px 12px}
+    .tile{padding:12px;min-height:96px;border-radius:14px}
+    .tile .val{font-size:40px} .tile .unit{font-size:14px}
+    #p-drive .tile.big .val{font-size:clamp(52px,17vw,90px)}
+    #p-drive .g4 .tile .val{font-size:clamp(36px,11vw,64px)}
+    .grid{gap:10px}
+    .svc{grid-template-columns:1fr auto;row-gap:10px}
+    .svc .row{grid-column:1 / -1}
+    .svc .row button{flex:1}
+    td,th{padding:10px;font-size:14px}
+    nav button{font-size:13px;padding:12px 2px}
+    .banner{font-size:16px}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="title">TACOMA</span>
+    <span class="pill" id="connPill"><span class="dot" id="connDot"></span><span id="connText">Not connected</span></span>
+    <span class="odo" id="odo">0 mi</span>
+    <span class="clock" id="clock"></span>
+  </header>
+
+  <main>
+    <!-- DRIVE -->
+    <section class="page active" id="p-drive">
+      <div id="driveBanner"></div>
+      <div class="grid g2" style="margin-bottom:12px">
+        <div class="tile big" id="t-coolant"><div class="lab">COOLANT</div><div class="val"><span>--</span><span class="unit">°F</span></div><div class="sub">Normal 190 to 205</div></div>
+        <div class="tile big" id="t-trans"><div class="lab">TRANS FLUID</div><div class="val"><span>--</span><span class="unit">°F</span></div><div class="sub" id="transSub">Detecting…</div></div>
+      </div>
+      <div class="grid g4">
+        <div class="tile" id="t-volts"><div class="lab">BATTERY</div><div class="val"><span>--</span><span class="unit">V</span></div></div>
+        <div class="tile" id="t-speed"><div class="lab">SPEED</div><div class="val"><span>--</span><span class="unit">mph</span></div></div>
+        <div class="tile" id="t-mpg"><div class="lab">MPG (TRIP)</div><div class="val"><span>--</span></div><div class="sub" id="mpgSub">Now --</div></div>
+        <div class="tile" id="t-fuel"><div class="lab">FUEL</div><div class="val"><span>--</span><span class="unit">%</span></div></div>
+      </div>
+    </section>
+
+    <!-- ENGINE -->
+    <section class="page" id="p-engine">
+      <div class="grid g3">
+        <div class="tile" id="t-timing"><div class="lab">IGNITION TIMING</div><div class="val"><span>--</span><span class="unit">°</span></div><div class="sub" id="knockSub">Knock watch: 0 events</div></div>
+        <div class="tile" id="t-load"><div class="lab">ENGINE LOAD</div><div class="val"><span>--</span><span class="unit">%</span></div></div>
+        <div class="tile" id="t-iat"><div class="lab">INTAKE AIR</div><div class="val"><span>--</span><span class="unit">°F</span></div></div>
+        <div class="tile" id="t-trim1"><div class="lab">FUEL TRIM BANK 1</div><div class="val"><span>--</span><span class="unit">%</span></div><div class="sub" id="trim1Sub">short / long</div></div>
+        <div class="tile" id="t-trim2"><div class="lab">FUEL TRIM BANK 2</div><div class="val"><span>--</span><span class="unit">%</span></div><div class="sub" id="trim2Sub">short / long</div></div>
+        <div class="tile" id="t-maf"><div class="lab">AIRFLOW</div><div class="val"><span>--</span><span class="unit">g/s</span></div></div>
+        <div class="tile" id="t-tps"><div class="lab">THROTTLE</div><div class="val"><span>--</span><span class="unit">%</span></div></div>
+        <div class="tile" id="t-tconv"><div class="lab">TORQUE CONVERTER</div><div class="val"><span>--</span><span class="unit">°F</span></div></div>
+        <div class="tile" id="t-rpm"><div class="lab">RPM</div><div class="val"><span>--</span></div></div>
+      </div>
+      <p class="muted" style="margin-top:14px">Knock watch counts moments where timing drops below 0° under light to medium load with the engine warm. Frequent events on hot days point to the spark knock bulletin (T-SB-0044-14).</p>
+    </section>
+
+    <!-- HEALTH -->
+    <section class="page" id="p-health">
+      <div id="smogBox"></div>
+      <div id="dtcBanner"></div>
+      <h2>TROUBLE CODES</h2>
+      <table><thead><tr><th>CODE</th><th>TYPE</th><th>MEANING</th></tr></thead><tbody id="dtcBody"><tr><td colspan="3" class="muted">No data yet</td></tr></tbody></table>
+      <h2>READINESS MONITORS</h2>
+      <div class="card" style="padding:0" id="readyBox"><div class="mon muted">No data yet</div></div>
+      <h2>ENGINE SOFTWARE</h2>
+      <div class="card" style="padding:0" id="calBox"><div class="mon muted">No data yet</div></div>
+      <div class="row"><button class="ghost" onclick="App.refreshHealth()">Refresh now</button></div>
+      <p class="muted">Smog pre-check follows California BAR's published OBD pass/fail standards for 2000 and newer gasoline vehicles. It's a preview, not an official result.</p>
+    </section>
+
+    <!-- SERVICE -->
+    <section class="page" id="p-service">
+      <h2 style="margin-top:0">FUEL ECONOMY</h2>
+      <div class="grid g3" style="margin-bottom:10px">
+        <div class="tile" id="t-mpgTrip"><div class="lab">TRIP</div><div class="val"><span>--</span><span class="unit">mpg</span></div><div class="sub" id="tripSub"></div></div>
+        <div class="tile" id="t-mpgFill"><div class="lab">LAST TANK</div><div class="val"><span>--</span><span class="unit">mpg</span></div><div class="sub" id="fillSub">Log a fill up to measure</div></div>
+        <div class="tile" id="t-mpgLife"><div class="lab">LIFETIME</div><div class="val"><span>--</span><span class="unit">mpg</span></div><div class="sub" id="lifeSub"></div></div>
+      </div>
+      <div class="row">
+        <button onclick="App.logFill()">Log fill up</button>
+        <button class="ghost" onclick="App.resetTrip()">Reset trip</button>
+        <span class="muted" id="calSub"></span>
+      </div>
+      <h2>SERVICE</h2>
+      <div class="row">
+        <button class="ghost" onclick="App.promptOdo()">Set odometer</button>
+        <button class="ghost" onclick="App.addService()">Add item</button>
+        <span class="muted" id="odoSource"></span>
+      </div>
+      <div id="svcList"></div>
+    </section>
+
+    <!-- SETUP -->
+    <section class="page" id="p-setup">
+      <div class="card">
+        <div class="lab muted" style="margin-bottom:8px">YOUR TRUCK</div>
+        <div id="vehBox" class="muted"></div>
+        <div class="row" style="margin-top:10px"><button class="ghost" onclick="Wizard.open(0)">Edit truck info</button></div>
+      </div>
+      <div class="card">
+        <div class="row">
+          <button id="btnConnect" onclick="App.connect()">Connect OBD adapter</button>
+          <button class="ghost" onclick="App.disconnect()">Disconnect</button>
+          <button class="ghost" id="btnDemo" onclick="App.toggleDemo()">Start demo</button>
+        </div>
+        <p class="muted" id="bleHelp"></p>
+      </div>
+      <div class="card">
+        <div class="row">
+          <button class="ghost" id="btnTheme" onclick="App.toggleTheme()">Day mode</button>
+          <button class="ghost" id="btnWake" onclick="App.toggleWake()">Keep screen on: off</button>
+          <button class="ghost" id="btnGps" onclick="App.toggleGps()">GPS backup: off</button>
+        </div>
+        <p class="muted">Night mode is the default and is easy on your eyes after dark. GPS backup adds miles when the adapter is not connected.</p>
+      </div>
+      <div class="card">
+        <div class="lab muted" style="margin-bottom:8px">ADAPTER CONSOLE (for testing Toyota commands)</div>
+        <div class="row"><input id="rawCmd" placeholder="e.g. 0105 or 2182" style="flex:1;min-width:160px"><button class="ghost" onclick="App.sendRaw()">Send</button></div>
+        <pre id="log"></pre>
+      </div>
+      <div class="card">
+        <div class="row">
+          <button class="ghost" onclick="App.exportData()">Export data</button>
+          <button class="ghost" onclick="App.importData()">Import data</button>
+          <button class="danger" onclick="App.resetAll()">Reset everything</button>
+        </div>
+        <p class="muted">Your mileage and service history live only on this tablet. Export now and then as a backup.</p>
+      </div>
+    </section>
+  </main>
+
+  <nav>
+    <button class="active" data-p="drive">Drive</button>
+    <button data-p="engine">Engine</button>
+    <button data-p="health">Health</button>
+    <button data-p="service">Service</button>
+    <button data-p="setup">Setup</button>
+  </nav>
+</div>
+
+<div id="wizard"></div>
+<div class="modal" id="modal"><div class="card" id="modalCard"></div></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   TacoDash web: 2014 Tacoma 4.0L V6 (1GR-FE), A750F 5 speed automatic
+   Talks to a Bluetooth Low Energy ELM327 style OBD adapter.
+   Read only: the app never sends commands that change the truck.
+   ===================================================================== */
+
+// ---------- Settings ----------
+const LIMITS = {
+  coolantWarn: 215, coolantBad: 225,
+  transWarn: 220, transBad: 245,
+  voltsLowRun: 13.0, voltsLowOff: 12.2, voltsHigh: 15.0,
+  trimWarn: 10, trimBad: 20,
+};
+const DEFAULT_SERVICES = [
+  {key:"oil",     name:"Oil + filter",          miles:5000,   months:6},
+  {key:"rotate",  name:"Tire rotation",         miles:5000,   months:null},
+  {key:"grease",  name:"Grease driveshaft",     miles:5000,   months:null},
+  {key:"cabin",   name:"Cabin air filter",      miles:15000,  months:12},
+  {key:"airfilt", name:"Engine air filter",     miles:30000,  months:36},
+  {key:"brakefl", name:"Brake fluid",           miles:30000,  months:24},
+  {key:"diffs",   name:"Diffs + transfer case", miles:30000,  months:null},
+  {key:"atf",     name:"Trans fluid (ATF WS)",  miles:60000,  months:null},
+  {key:"coolant", name:"Coolant",               miles:100000, months:120},
+  {key:"plugs",   name:"Spark plugs",           miles:120000, months:null},
+];
+// Common BLE service UUIDs used by OBD adapters (OBDLink CX, Vgate, Veepeak, generic clones)
+const BLE_SERVICES = [
+  0xfff0, 0xffe0, 0x18f0, 0xae00, 0xbeef,
+  "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
+  "0000fff0-0000-1000-8000-00805f9b34fb",
+];
+// Toyota specific transmission temperature candidates (community documented, 2nd gen Tacoma A750)
+// f(bytes) returns °F. Byte index 0 = first data byte after "61 xx".
+const TT = v => ((v * 7 / 100) - 400) / 10;
+const TRANS_CANDIDATES = [
+  {cmd:"2182", pan:[0,1], conv:[2,3]},
+  {cmd:"21D9", pan:[4,5], conv:[6,7]},
+];
+
+// ---------- Storage ----------
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem("tacodash."+k); return v==null ? d : JSON.parse(v);}catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem("tacodash."+k, JSON.stringify(v)); }catch(e){} },
+};
+let S = store.get("state", null) || {
+  odo: 0, odoSetAt: null, lastDist: null, gps: false, theme: "night",
+  services: DEFAULT_SERVICES.map(s => ({...s, lastMiles:null, lastDate:null})),
+  transProfile: null,
+};
+S.vehicle = Object.assign({setup:false, name:"", year:"2014", model:"Toyota Tacoma", engine:"4.0L V6 (1GR-FE)",
+  trans:"5 speed automatic", drive:"4x4", vin:"", vinRead:"", stockTire:"265/70R16", tire:"265/70R16", use:"normal", tank:21.1}, S.vehicle||{});
+S.fuel = Object.assign({tripGal:0, tripMi:0, lifeGal:0, lifeMi:0, fillGal:0, fillMi:0, fillOdo:null, cal:1, fills:[]}, S.fuel||{});
+function save(){ store.set("state", S); }
+
+// ---------- Vehicle helpers ----------
+function tireDia(str){
+  if(!str) return null;
+  const t = str.toUpperCase().replace(/\s/g,"");
+  let m = t.match(/(\d{3})\/(\d{2})[A-Z]*R?(\d{2})/);             // 265/70R16
+  if(m) return 2*(+m[1])*(+m[2])/100/25.4 + (+m[3]);
+  m = t.match(/^(\d{2}(\.\d+)?)X\d+(\.\d+)?[A-Z]*R?(\d{2})/);    // 33x12.50R17
+  if(m) return +m[1];
+  return null;
+}
+function tireFactor(){
+  const a = tireDia(S.vehicle.stockTire), b = tireDia(S.vehicle.tire);
+  return a && b ? b/a : 1;
+}
+// Items that wear faster with towing, off road, dust or lots of short trips
+const SEVERE_KEYS = ["airfilt","cabin","diffs","atf","grease"];
+const effMiles = s => S.vehicle.use==="severe" && SEVERE_KEYS.includes(s.key) ? Math.round(s.miles/2) : s.miles;
+const VIN_YEARS = {A:2010,B:2011,C:2012,D:2013,E:2014,F:2015,G:2016,H:2017,J:2018,K:2019,L:2020,M:2021,N:2022,P:2023,R:2024,S:2025,T:2026};
+
+// ---------- Live data ----------
+const L = {};
+let knockEvents = 0, knockArmed = true;
+
+// ---------- Logging ----------
+const logLines = [];
+function log(msg){
+  logLines.push(new Date().toLocaleTimeString()+"  "+msg);
+  if(logLines.length > 200) logLines.shift();
+  const el = document.getElementById("log");
+  if(el){ el.textContent = logLines.join("\n"); el.scrollTop = el.scrollHeight; }
+}
+
+/* =====================================================================
+   ELM327 over BLE
+   ===================================================================== */
+class Elm {
+  constructor(){ this.dev=null; this.tx=null; this.rx=null; this.buf=""; this.pending=null; this.queue=Promise.resolve(); this.ready=false; }
+
+  async connect(){
+    const BT = navigator.bluetooth || navigator.webble;
+    if(!BT) throw new Error("This browser has no Bluetooth support. On iPhone or iPad, use the Bluefy browser or turn on the WebBLE Safari extension. On Android, use Chrome.");
+    this.dev = await BT.requestDevice({acceptAllDevices:true, optionalServices:BLE_SERVICES});
+    this.dev.addEventListener("gattserverdisconnected", () => App.onDisconnected());
+    const server = await this.dev.gatt.connect();
+    let services = [];
+    try { services = await server.getPrimaryServices(); } catch(e){}
+    for(const svc of services){
+      let chars = [];
+      try { chars = await svc.getCharacteristics(); } catch(e){ continue; }
+      const notify = chars.find(c => c.properties.notify || c.properties.indicate);
+      const write  = chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
+      if(notify && write){ this.rx = notify; this.tx = write; log("Using service "+svc.uuid); break; }
+    }
+    if(!this.rx) throw new Error("Connected, but could not find the adapter's data channel. Is this a BLE OBD adapter?");
+    await this.rx.startNotifications();
+    this.rx.addEventListener("characteristicvaluechanged", e => this.onData(e.target.value));
+    // Init sequence
+    await this.cmd("ATZ", 4000);
+    for(const c of ["ATE0","ATL0","ATS0","ATH0","ATAT1","ATSP0"]) await this.cmd(c, 2000);
+    await this.cmd("0100", 8000);   // forces protocol search
+    this.ready = true;
+    return this.dev.name || "OBD adapter";
+  }
+
+  onData(dv){
+    let s = ""; for(let i=0;i<dv.byteLength;i++) s += String.fromCharCode(dv.getUint8(i));
+    this.buf += s;
+    if(this.buf.includes(">") && this.pending){
+      const out = this.buf.replace(/>/g,"").trim(); this.buf = "";
+      const p = this.pending; this.pending = null; clearTimeout(p.t); p.resolve(out);
+    }
+  }
+
+  async write(str){
+    const data = new TextEncoder().encode(str);
+    for(let i=0;i<data.length;i+=20){
+      const chunk = data.slice(i,i+20);
+      if(this.tx.properties.writeWithoutResponse && this.tx.writeValueWithoutResponse) await this.tx.writeValueWithoutResponse(chunk);
+      else await this.tx.writeValue(chunk);
+    }
+  }
+
+  // Queued so only one command is in flight at a time
+  cmd(c, timeout=2500){
+    const run = () => new Promise(async (resolve) => {
+      this.buf = "";
+      const t = setTimeout(() => { this.pending=null; resolve("TIMEOUT"); }, timeout);
+      this.pending = {resolve, t};
+      try{ await this.write(c+"\r"); }catch(e){ clearTimeout(t); this.pending=null; resolve("ERROR"); }
+    });
+    const p = this.queue.then(run);
+    this.queue = p.catch(()=>{});
+    return p;
+  }
+
+  disconnect(){ try{ this.dev && this.dev.gatt.connected && this.dev.gatt.disconnect(); }catch(e){} this.ready=false; }
+}
+
+// Turn an ELM reply (including CAN multi frame) into a byte array
+function toBytes(reply){
+  const out = [];
+  for(let line of reply.split(/[\r\n]+/)){
+    line = line.trim().toUpperCase();
+    if(!line || /SEARCHING|NO DATA|ERROR|STOPPED|UNABLE|\?|BUS|TIMEOUT/.test(line)) continue;
+    if(/^[0-9A-F]{3}$/.test(line)) continue;          // multi frame length line
+    line = line.replace(/^[0-9A-F]:/, "");            // frame index "0:", "1:"
+    line = line.replace(/\s+/g,"");
+    if(!/^[0-9A-F]+$/.test(line)) continue;
+    for(let i=0;i+1<line.length;i+=2) out.push(parseInt(line.substr(i,2),16));
+  }
+  return out;
+}
+// Find response data after service+pid header, e.g. 41 0C -> data
+function dataAfter(bytes, svc, pid){
+  for(let i=0;i<bytes.length-1;i++){
+    if(bytes[i]===svc && (pid===undefined || bytes[i+1]===pid)) return bytes.slice(i + (pid===undefined?1:2));
+  }
+  return null;
+}
+
+/* =====================================================================
+   Standard OBD2 decoding (Mode 01)
+   ===================================================================== */
+const C2F = c => c*9/5+32;
+const PIDS = {
+  "0105": {pid:0x05, f:d => C2F(d[0]-40),                key:"coolant"},
+  "010C": {pid:0x0C, f:d => (d[0]*256+d[1])/4,           key:"rpm"},
+  "010D": {pid:0x0D, f:d => d[0]*0.621371*tireFactor(),  key:"mph"},
+  "0104": {pid:0x04, f:d => d[0]*100/255,                key:"load"},
+  "010E": {pid:0x0E, f:d => d[0]/2-64,                   key:"timing"},
+  "010F": {pid:0x0F, f:d => C2F(d[0]-40),                key:"iat"},
+  "0110": {pid:0x10, f:d => (d[0]*256+d[1])/100,         key:"maf"},
+  "0111": {pid:0x11, f:d => d[0]*100/255,                key:"tps"},
+  "0106": {pid:0x06, f:d => (d[0]-128)*100/128,          key:"stft1"},
+  "0107": {pid:0x07, f:d => (d[0]-128)*100/128,          key:"ltft1"},
+  "0108": {pid:0x08, f:d => (d[0]-128)*100/128,          key:"stft2"},
+  "0109": {pid:0x09, f:d => (d[0]-128)*100/128,          key:"ltft2"},
+  "012F": {pid:0x2F, f:d => d[0]*100/255,                key:"fuel"},
+  "0133": {pid:0x33, f:d => d[0]*0.2953,                 key:"baro"},
+  "0131": {pid:0x31, f:d => (d[0]*256+d[1])*0.621371*tireFactor(), key:"dist"},  // miles since codes cleared
+  "0130": {pid:0x30, f:d => d[0],                         key:"warmups"}, // warm ups since codes cleared
+};
+const FAST = ["010C","010D","0105","010E","0104","0110"];
+const SLOW = ["0106","0107","0108","0109","010F","0111","012F","0131","0130"];
+
+async function readPid(elm, code){
+  const def = PIDS[code];
+  const r = await elm.cmd(code);
+  const d = dataAfter(toBytes(r), 0x41, def.pid);
+  if(d && d.length){ const v = def.f(d); if(isFinite(v)) L[def.key] = v; }
+}
+async function readVolts(elm){
+  const r = await elm.cmd("ATRV");
+  const m = r.match(/(\d+(\.\d+)?)\s*V/i);
+  if(m) L.volts = parseFloat(m[1]);
+}
+
+/* =====================================================================
+   Toyota specific: transmission temperature (auto detect)
+   ===================================================================== */
+async function detectTrans(elm){
+  const tries = S.transProfile ? [S.transProfile] : [];
+  for(const header of ["", "7E0", "7E1"]){
+    for(const c of TRANS_CANDIDATES) tries.push({...c, header});
+  }
+  for(const t of tries){
+    if(t.header) await elm.cmd("ATSH"+t.header); else await elm.cmd("ATSH7DF");
+    const r = await elm.cmd(t.cmd, 3000);
+    log(`Trans probe ${t.header||"default"} ${t.cmd}: ${r.replace(/[\r\n]+/g," | ")}`);
+    const d = dataAfter(toBytes(r), 0x61, parseInt(t.cmd.slice(2),16));
+    if(d && d.length > Math.max(...t.pan)){
+      const v = TT(d[t.pan[0]]*256 + d[t.pan[1]]);
+      if(v > -40 && v < 350){
+        S.transProfile = t; save();
+        log(`Trans temp found: ${t.cmd} header ${t.header||"default"} = ${v.toFixed(0)}°F`);
+        return t;
+      }
+    }
+  }
+  await elm.cmd("ATSH7DF");
+  log("Trans temp: no response from known Toyota codes");
+  return null;
+}
+async function readTrans(elm, t){
+  const r = await elm.cmd(t.cmd, 3000);
+  const d = dataAfter(toBytes(r), 0x61, parseInt(t.cmd.slice(2),16));
+  if(!d) return;
+  if(d.length > Math.max(...t.pan)){ const v = TT(d[t.pan[0]]*256+d[t.pan[1]]); if(v>-40&&v<350) L.trans = v; }
+  if(d.length > Math.max(...t.conv)){ const v = TT(d[t.conv[0]]*256+d[t.conv[1]]); if(v>-40&&v<350) L.tconv = v; }
+}
+
+/* =====================================================================
+   Trouble codes and readiness
+   ===================================================================== */
+const DTC_TEXT = {
+  P0011:"Bank 1 intake cam timing over advanced", P0021:"Bank 2 intake cam timing over advanced",
+  P0101:"Airflow sensor range/performance", P0102:"Airflow sensor low", P0103:"Airflow sensor high",
+  P0128:"Coolant thermostat below regulating temp", P0171:"System too lean, bank 1", P0174:"System too lean, bank 2",
+  P0172:"System too rich, bank 1", P0175:"System too rich, bank 2", P0300:"Random misfire",
+  P0301:"Cylinder 1 misfire", P0302:"Cylinder 2 misfire", P0303:"Cylinder 3 misfire",
+  P0304:"Cylinder 4 misfire", P0305:"Cylinder 5 misfire", P0306:"Cylinder 6 misfire",
+  P0327:"Knock sensor 1 circuit low", P0328:"Knock sensor 1 circuit high",
+  P0332:"Knock sensor 2 circuit low", P0333:"Knock sensor 2 circuit high",
+  P0420:"Catalyst efficiency low, bank 1", P0430:"Catalyst efficiency low, bank 2",
+  P0441:"EVAP purge flow", P0442:"EVAP small leak", P0455:"EVAP large leak", P0456:"EVAP very small leak",
+  P0500:"Vehicle speed sensor", P0505:"Idle control system", P0606:"Engine computer fault",
+  P0705:"Trans range sensor", P0711:"Trans fluid temp sensor range", P0741:"Torque converter clutch stuck off",
+  P2195:"A/F sensor stuck lean, bank 1", P2197:"A/F sensor stuck lean, bank 2",
+  P2238:"A/F sensor circuit low, bank 1", P2241:"A/F sensor circuit low, bank 2",
+  P2441:"Secondary air switching valve stuck closed", P2440:"Secondary air switching valve stuck open",
+  P0418:"Secondary air pump relay", C1201:"Engine control system malfunction (traction)",
+};
+function decodeDtcs(data){
+  const codes = [];
+  if(!data) return codes;
+  let d = data;
+  if(d.length % 2 === 1) d = d.slice(1);   // CAN replies start with a count byte
+  for(let i=0;i+1<d.length;i+=2){
+    const a=d[i], b=d[i+1];
+    if(a===0 && b===0) continue;
+    const sys = "PCBU"[a>>6];
+    codes.push(sys + ((a>>4)&3) + (a&15).toString(16).toUpperCase() + b.toString(16).toUpperCase().padStart(2,"0"));
+  }
+  return codes;
+}
+async function readHealth(elm){
+  const stored  = decodeDtcs(dataAfter(toBytes(await elm.cmd("03", 4000)), 0x43));
+  const pending = decodeDtcs(dataAfter(toBytes(await elm.cmd("07", 4000)), 0x47));
+  const perm    = decodeDtcs(dataAfter(toBytes(await elm.cmd("0A", 4000)), 0x4A));
+  L.dtcs = [...stored.map(c=>({c, t:"Stored"})),
+            ...pending.filter(c=>!stored.includes(c)).map(c=>({c, t:"Pending"})),
+            ...perm.map(c=>({c, t:"Permanent"}))];
+  for(const c of ["0130","0131"]) await readPid(elm, c);
+  const cal = dataAfter(toBytes(await elm.cmd("0904", 5000)), 0x49, 0x04);
+  if(cal && cal.length > 1){
+    const body = cal.length % 16 === 1 ? cal.slice(1) : cal;
+    const ids = [];
+    for(let i=0;i<body.length;i+=16){ const t = body.slice(i,i+16).filter(b=>b>=32&&b<127).map(b=>String.fromCharCode(b)).join("").trim(); if(t) ids.push(t); }
+    L.calIds = ids;
+  }
+  const r = dataAfter(toBytes(await elm.cmd("0101")), 0x41, 0x01);
+  if(r && r.length >= 4) L.ready = decodeReadiness(r);
+  L.healthAt = Date.now();
+}
+function decodeReadiness(d){
+  const [A,B,C,D] = d;
+  const mons = [];
+  const add = (name, sup, inc) => { if(sup) mons.push({name, done:!inc}); };
+  add("Misfire", B&1, B&16); add("Fuel system", B&2, B&32); add("Components", B&4, B&64);
+  const names = ["Catalyst","Heated catalyst","EVAP system","Secondary air","A/C","O2 / A/F sensors","O2 sensor heaters","EGR / VVT"];
+  names.forEach((n,i) => add(n, C&(1<<i), D&(1<<i)));
+  return {mil: !!(A&128), count: A&127, mons};
+}
+
+/* =====================================================================
+   Smog pre-check (California BAR OBD standards, 2000+ gasoline)
+   ===================================================================== */
+const CONTINUOUS = ["Misfire","Fuel system","Components"];   // ignored by BAR on gas vehicles
+function smogCheck(){
+  if(!L.ready) return null;
+  const fail = [], warn = [];
+  if(L.ready.mil) fail.push("Check engine light is commanded on");
+  const inc = L.ready.mons.filter(m => !m.done && !CONTINUOUS.includes(m.name));
+  inc.filter(m => m.name !== "EVAP system").forEach(m => fail.push(`${m.name} monitor incomplete`));
+  if(inc.some(m => m.name === "EVAP system")) warn.push("EVAP monitor incomplete. Allowed today, but BAR is phasing in a rule that every monitor must be complete");
+  const perm = (L.dtcs||[]).filter(d => d.t==="Permanent");
+  if(perm.length){
+    const exempt = (L.warmups||0) >= 15 && (L.dist||0) >= 200;
+    if(exempt) warn.push(`Permanent code ${perm.map(d=>d.c).join(", ")} present, but ignored because you've driven 200+ miles and 15+ warm ups since codes were cleared`);
+    else fail.push(`Permanent code ${perm.map(d=>d.c).join(", ")} present`);
+  }
+  const stored = (L.dtcs||[]).filter(d=>d.t==="Stored");
+  if(stored.length && !L.ready.mil) warn.push(`Stored code ${stored.map(d=>d.c).join(", ")} without the light on. Fix it before your test`);
+  const pend = (L.dtcs||[]).filter(d=>d.t==="Pending");
+  if(pend.length) warn.push(`Pending code ${pend.map(d=>d.c).join(", ")} could turn on the light soon`);
+  if(L.dist!=null && L.dist < 200) warn.push(`Codes were cleared ${Math.round(L.dist)} miles ago. Monitors may still be resetting`);
+  return {verdict: fail.length ? "fail" : warn.length ? "risk" : "pass", fail, warn};
+}
+const KNOCK_CAL = {"30480000":"Original calibration. Spark knock update (T-SB-0044-14) NOT applied", "30480100":"Spark knock update (T-SB-0044-14) applied"};
+
+/* =====================================================================
+   Fuel economy (from airflow, corrected by fuel trims and fill ups)
+   ===================================================================== */
+const GAS_G_PER_GAL = 2798;  // gasoline density about 6.17 lb/gal
+let fuelLastT = null;
+function fuelTick(dtOverride){
+  const now = performance.now();
+  const dt = dtOverride ?? (fuelLastT ? (now - fuelLastT)/1000 : 0);
+  fuelLastT = now;
+  if(!(dt > 0 && dt < 10) || L.maf == null || (L.rpm||0) < 300) { L.gph = null; L.mpgNow = null; return; }
+  const trims = [L.stft1,L.ltft1,L.stft2,L.ltft2].map(v=>v||0);
+  const trimF = 1 + ((trims[0]+trims[1]) + (trims[2]+trims[3]))/2/100;
+  const gph = L.maf * 3600 / (14.7 * GAS_G_PER_GAL) * trimF * S.fuel.cal;
+  const gal = gph * dt / 3600, mi = (L.mph||0) * dt / 3600;
+  L.gph = gph; L.mpgNow = (L.mph||0) > 3 ? L.mph / gph : null;
+  const F = S.fuel;
+  F.tripGal += gal; F.tripMi += mi; F.lifeGal += gal; F.lifeMi += mi; F.fillGal += gal; F.fillMi += mi;
+}
+const mpgOf = (mi, gal) => gal > 0.05 ? mi/gal : null;
+
+/* =====================================================================
+   Mileage
+   ===================================================================== */
+function updateMilesFromDist(){
+  if(L.dist == null) return;
+  if(S.lastDist == null){ S.lastDist = L.dist; save(); return; }
+  let delta = L.dist - S.lastDist;
+  if(delta < 0){ log("Distance counter reset (codes cleared). Continuing from here."); delta = 0; }
+  if(delta > 0 && delta < 500){ S.odo += delta; }
+  S.lastDist = L.dist; save();
+}
+let gpsWatch = null, gpsLast = null;
+function startGps(){
+  if(!navigator.geolocation || gpsWatch != null) return;
+  gpsWatch = navigator.geolocation.watchPosition(p => {
+    if(App.mode === "obd") { gpsLast = p; return; }    // adapter is counting
+    if(gpsLast && p.coords.accuracy < 50){
+      const mi = haversine(gpsLast.coords, p.coords);
+      if(mi > 0.005 && mi < 2){ S.odo += mi; save(); }
+    }
+    gpsLast = p;
+  }, () => {}, {enableHighAccuracy:true, maximumAge:5000});
+}
+function stopGps(){ if(gpsWatch!=null){ navigator.geolocation.clearWatch(gpsWatch); gpsWatch=null; gpsLast=null; } }
+function haversine(a,b){
+  const R=3958.8, r=x=>x*Math.PI/180;
+  const dLat=r(b.latitude-a.latitude), dLon=r(b.longitude-a.longitude);
+  const h=Math.sin(dLat/2)**2+Math.cos(r(a.latitude))*Math.cos(r(b.latitude))*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+
+/* =====================================================================
+   Demo data (no truck needed)
+   ===================================================================== */
+function demoTick(t){
+  const mph = Math.max(0, 40 + 28*Math.sin(t/25));
+  Object.assign(L, {
+    coolant: 197 + 4*Math.sin(t/60), trans: 172 + 18*Math.sin(t/80), tconv: 180 + 20*Math.sin(t/80),
+    volts: 14.1 + (Math.random()-.5)*.15, mph, rpm: 750 + mph*24 + (Math.random()-.5)*60,
+    load: 28 + (Math.random()-.5)*14, timing: 16 + (Math.random()-.5)*6,
+    iat: 88 + (Math.random()-.5)*2, maf: 7 + mph*0.42 + (Math.random()-.5)*2, tps: 14 + mph*0.2,
+    stft1: (Math.random()-.5)*5, ltft1: 2.3, stft2:(Math.random()-.5)*5, ltft2: 3.1,
+    fuel: 62 - t/600, baro: 29.9,
+  });
+  if(!L.dtcs){
+    L.dtcs = [{c:"P0328", t:"Pending"}];
+    L.ready = {mil:false, count:0, mons:[
+      {name:"Misfire",done:true},{name:"Fuel system",done:true},{name:"Components",done:true},
+      {name:"Catalyst",done:true},{name:"EVAP system",done:false},{name:"O2 / A/F sensors",done:true},
+      {name:"O2 sensor heaters",done:true},{name:"EGR / VVT",done:true}]};
+    L.calIds = ["30480000"]; L.dist = 1840; L.warmups = 40;
+    if(S.fuel.lifeMi < 1) Object.assign(S.fuel, {tripMi:38.4, tripGal:2.21, lifeMi:2140, lifeGal:121.6, fills:[{date:localDate(new Date(Date.now()-9*864e5)), gal:18.6, mi:331.2, mpg:17.8}]});
+    L.healthAt = Date.now();
+  }
+  S.odo += mph/3600; // 1 s ticks
+  fuelTick(1);
+}
+
+/* =====================================================================
+   Rendering
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const localDate = (d=new Date()) => new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const fmt = (v, nd=0) => v==null || !isFinite(v) ? "--" : v.toFixed(nd);
+function setTile(id, v, nd, level){
+  const el = $(id); if(!el) return;
+  el.querySelector(".val span").textContent = fmt(v, nd);
+  el.classList.toggle("warn", level==="warn"); el.classList.toggle("bad", level==="bad");
+}
+const lvl = (v, warn, bad) => v==null ? null : v>=bad ? "bad" : v>=warn ? "warn" : null;
+
+function render(){
+  const running = (L.rpm||0) > 400;
+  $("odo").textContent = Math.round(S.odo).toLocaleString()+" mi";
+  $("clock").textContent = new Date().toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
+
+  setTile("t-coolant", L.coolant, 0, lvl(L.coolant, LIMITS.coolantWarn, LIMITS.coolantBad));
+  setTile("t-trans", L.trans, 0, lvl(L.trans, LIMITS.transWarn, LIMITS.transBad));
+  $("transSub").textContent = L.trans!=null ? "Normal 160 to 200" : (App.mode==="obd" ? (S.transProfile? "Waiting…" : "Not available on this truck yet") : "Connect to read");
+  const vLow = running ? LIMITS.voltsLowRun : LIMITS.voltsLowOff;
+  setTile("t-volts", L.volts, 1, L.volts==null?null: (L.volts<vLow-0.6||L.volts>LIMITS.voltsHigh)?"bad": L.volts<vLow?"warn":null);
+  setTile("t-speed", L.mph, 0); setTile("t-rpm", L.rpm, 0);
+  setTile("t-fuel", L.fuel, 0, L.fuel!=null && L.fuel<12 ? "warn" : null);
+  const F = S.fuel;
+  const lf0 = F.fills[F.fills.length-1];
+  const mpgBest = lf0 ? lf0.mpg : mpgOf(F.lifeMi, F.lifeGal) || mpgOf(F.tripMi, F.tripGal);
+  let fuelSub = $("t-fuel").querySelector(".sub");
+  if(!fuelSub){ fuelSub = document.createElement("div"); fuelSub.className="sub"; $("t-fuel").appendChild(fuelSub); }
+  fuelSub.textContent = L.fuel!=null && mpgBest ? `About ${Math.round(L.fuel/100*S.vehicle.tank*mpgBest)} mi range` : "";
+  const V = S.vehicle, vy = V.vinRead ? VIN_YEARS[V.vinRead[9]] : null;
+  $("vehBox").innerHTML = `<b style="color:var(--text);font-size:17px">${V.name?V.name+" · ":""}${V.year} ${V.model}</b><br>
+    ${V.engine} · ${V.trans} · ${V.drive}<br>
+    Tires: ${V.tire}${Math.abs(tireFactor()-1)>0.005?` (speed and miles corrected ${((tireFactor()-1)*100).toFixed(1)}%)`:" (stock)"} · Tank ${V.tank} gal · ${V.use==="severe"?"Severe use intervals":"Normal use intervals"}<br>
+    VIN: ${V.vin||"will be read when you connect"}${V.vinRead?` <span class="ok">✓ read from truck${vy?`, model year ${vy}`:""}</span>`:""}`;
+  setTile("t-mpg", mpgOf(F.tripMi, F.tripGal), 1);
+  $("mpgSub").textContent = L.mpgNow!=null ? `Now ${L.mpgNow.toFixed(1)}` : L.gph!=null ? `Idle ${L.gph.toFixed(2)} gal/hr` : "Now --";
+  setTile("t-mpgTrip", mpgOf(F.tripMi, F.tripGal), 1);
+  $("tripSub").textContent = `${F.tripMi.toFixed(1)} mi · ${F.tripGal.toFixed(2)} gal`;
+  setTile("t-mpgLife", mpgOf(F.lifeMi, F.lifeGal), 1);
+  $("lifeSub").textContent = `${Math.round(F.lifeMi).toLocaleString()} mi tracked`;
+  const lf = F.fills[F.fills.length-1];
+  setTile("t-mpgFill", lf ? lf.mpg : null, 1);
+  $("fillSub").textContent = lf ? `${lf.gal} gal on ${new Date(lf.date+"T12:00").toLocaleDateString()}` : "Log a fill up to measure";
+  $("calSub").textContent = F.fills.length ? `Accuracy tuned by ${F.fills.length} fill up${F.fills.length>1?"s":""}` : "Log fill ups to make MPG more accurate";
+
+  setTile("t-timing", L.timing, 1, running && L.timing!=null && L.timing<0 ? "warn" : null);
+  setTile("t-load", L.load, 0); setTile("t-iat", L.iat, 0); setTile("t-maf", L.maf, 1);
+  setTile("t-tps", L.tps, 0); setTile("t-baro", L.baro, 1);
+  setTile("t-tconv", L.tconv, 0, lvl(L.tconv, LIMITS.transWarn+10, LIMITS.transBad+10));
+  for(const b of [1,2]){
+    const s=L["stft"+b], l=L["ltft"+b], tot = s==null?null: s+(l||0);
+    setTile("t-trim"+b, tot, 1, tot==null?null: Math.abs(tot)>=LIMITS.trimBad?"bad": Math.abs(tot)>=LIMITS.trimWarn?"warn":null);
+    $("trim"+b+"Sub").textContent = `short ${fmt(s,1)} / long ${fmt(l,1)}`;
+  }
+  $("knockSub").textContent = `Knock watch: ${knockEvents} event${knockEvents===1?"":"s"} this drive`;
+
+  // Drive banner: anything urgent
+  const alerts = [];
+  if((L.coolant||0) >= LIMITS.coolantBad) alerts.push("Engine running hot");
+  if((L.trans||0) >= LIMITS.transBad) alerts.push("Transmission fluid hot: ease off");
+  const stored = (L.dtcs||[]).filter(d=>d.t==="Stored");
+  if(stored.length) alerts.push("Check engine: "+stored.map(d=>d.c).join(", "));
+  const due = svcStatus().filter(s=>s.due);
+  $("driveBanner").innerHTML = alerts.length
+    ? `<div class="banner bad">⚠ ${alerts.join(" · ")}</div>`
+    : due.length ? `<div class="banner ok" style="color:var(--warn)">Service due: ${due.map(s=>s.name).join(", ")}</div>` : "";
+
+  renderHealth(); renderSmog(); renderService();
+}
+
+function renderHealth(){
+  const dtcs = L.dtcs;
+  if(dtcs){
+    $("dtcBody").innerHTML = dtcs.length ? dtcs.map(d=>`<tr><td><b>${d.c}</b></td><td class="${d.t==="Pending"?"warnc":"badc"}">${d.t}</td><td>${DTC_TEXT[d.c]||"Look up this code"}</td></tr>`).join("")
+      : `<tr><td colspan="3" class="ok">No trouble codes</td></tr>`;
+    const stored = dtcs.filter(d=>d.t==="Stored").length;
+    $("dtcBanner").innerHTML = stored ? `<div class="banner bad">Check engine light: ${stored} code${stored>1?"s":""}</div>`
+      : dtcs.length ? `<div class="banner ok" style="color:var(--warn)">${dtcs.length} pending code${dtcs.length>1?"s":""} <small>Not yet setting the check engine light</small></div>`
+      : `<div class="banner ok">All clear</div>`;
+  }
+  if(L.ready){
+    const inc = L.ready.mons.filter(m=>!m.done).length;
+    $("readyBox").innerHTML = `<div class="mon" style="flex-wrap:wrap;gap:4px 12px"><b>${inc===0?"All monitors complete":`${inc} incomplete`}</b><span class="muted" style="font-size:13px">Misfire, fuel and components run constantly</span></div>`
+      + L.ready.mons.map(m=>`<div class="mon"><span>${m.name}</span><span class="${m.done?"ok":"warnc"}">${m.done?"Complete":"Incomplete"}</span></div>`).join("");
+  }
+}
+
+function renderSmog(){
+  const r = smogCheck();
+  if(!r){ $("smogBox").innerHTML = ""; return; }
+  const head = {pass:["ok","✓ Smog pre-check: likely PASS"], risk:["warnc","Smog pre-check: likely PASS, with risks"], fail:["badc","✕ Smog pre-check: would FAIL"]}[r.verdict];
+  $("smogBox").innerHTML = `<div class="card" style="border-color:${r.verdict==="fail"?"var(--bad)":r.verdict==="risk"?"var(--warn)":"var(--ok)"}">
+    <div class="${head[0]}" style="font-size:22px;font-weight:800">${head[1]}</div>
+    ${r.fail.map(t=>`<div class="badc" style="margin-top:8px">✕ ${t}</div>`).join("")}
+    ${r.warn.map(t=>`<div class="warnc" style="margin-top:8px">! ${t}</div>`).join("")}
+    ${r.verdict==="pass"?`<div class="muted" style="margin-top:8px">No check engine light, no permanent codes, and every required monitor is complete.</div>`:""}
+  </div>`;
+  if(L.calIds) $("calBox").innerHTML = L.calIds.map(id=>`<div class="mon"><span>Calibration ID <b>${id}</b></span><span class="${KNOCK_CAL[id]?(id.endsWith("100")?"ok":"warnc"):"muted"}">${KNOCK_CAL[id]||"Not listed in the knock bulletin"}</span></div>`).join("");
+}
+
+function monthsSince(iso){ if(!iso) return 0; const a=new Date(iso), b=new Date(); return (b.getFullYear()-a.getFullYear())*12 + (b.getMonth()-a.getMonth()) + (b.getDate()-a.getDate())/30; }
+function svcStatus(){
+  return S.services.map(s=>{
+    if(s.lastMiles==null) return {...s, never:true, used:1, due:false, left:null};
+    const miles = effMiles(s);
+    const usedMi = (S.odo - s.lastMiles)/miles;
+    const usedMo = s.months ? monthsSince(s.lastDate)/s.months : 0;
+    const used = Math.max(usedMi, usedMo);
+    return {...s, miles, never:false, used, due: used>=1, soon: used>=0.85, left: miles-(S.odo-s.lastMiles), byTime: usedMo>usedMi};
+  }).sort((a,b)=> (b.due-a.due) || (a.never-b.never) || (b.used-a.used));
+}
+function renderService(){
+  $("odoSource").textContent = App.mode==="obd" ? "Miles counting from the truck" : S.gps ? "Miles counting from GPS when the adapter is off" : "";
+  $("svcList").innerHTML = svcStatus().map(s=>{
+    const left = s.never ? "Not set" : s.due ? (s.byTime?"Due (time)":"Due") : Math.round(s.left).toLocaleString()+" mi";
+    const meta = s.never ? "Tap Done, or Edit to enter when it was last done"
+      : `Last ${Math.round(s.lastMiles).toLocaleString()} mi · ${new Date(s.lastDate+"T12:00").toLocaleDateString()} · every ${s.miles.toLocaleString()} mi${s.months?` / ${s.months} mo`:""}${S.vehicle.use==="severe"&&SEVERE_KEYS.includes(s.key)?" (severe use)":""}`;
+    return `<div class="svc ${s.due?"due":s.soon?"soon":""}">
+      <div><div class="name">${s.name}</div><div class="meta">${meta}</div>
+        ${s.never?"":`<div class="bar"><i style="width:${Math.min(100,s.used*100).toFixed(0)}%;background:${s.due?"var(--bad)":s.soon?"var(--warn)":"var(--accent)"}"></i></div>`}</div>
+      <div class="left">${left}</div>
+      <div class="row" style="margin:0"><button onclick="App.done('${s.key}')">Done</button><button class="ghost" onclick="App.editService('${s.key}')">Edit</button></div>
+    </div>`;
+  }).join("");
+}
+
+/* =====================================================================
+   App controller
+   ===================================================================== */
+const App = {
+  mode: "off", elm: null, wake: null, demoT: 0, timer: null,
+
+  init(){
+    document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+      document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active", x===b));
+      document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active", p.id==="p-"+b.dataset.p));
+    });
+    document.body.classList.toggle("day", S.theme==="day");
+    $("btnTheme").textContent = S.theme==="day" ? "Night mode" : "Day mode";
+    $("btnGps").textContent = "GPS backup: " + (S.gps?"on":"off");
+    if(S.gps) startGps();
+    $("bleHelp").textContent = (navigator.bluetooth || navigator.webble)
+      ? "Turn the key to ON, then tap Connect and pick your adapter from the list."
+      : "This browser can't use Bluetooth. On iPhone or iPad, open this page in the free Bluefy browser, or turn on the WebBLE Safari extension. On Android, use Chrome. Demo mode works anywhere.";
+    $("modal").onclick = e => { if(e.target.id==="modal") this.closeModal(); };
+    setInterval(render, 1000); render();
+    document.addEventListener("visibilitychange", () => { if(document.visibilityState==="visible" && this.wakeOn) this.requestWake(); });
+    if(new URLSearchParams(location.search).has("demo")) this.toggleDemo();
+  },
+
+  setConn(text, cls){ $("connText").textContent = text; $("connDot").className = "dot "+(cls||""); },
+
+  async connect(){
+    if(this.mode==="demo") this.toggleDemo();
+    try{
+      this.setConn("Connecting…");
+      this.elm = new Elm();
+      const name = await this.elm.connect();
+      this.mode = "obd"; this.setConn(name, "on"); log("Connected to "+name);
+      await this.readVin();
+      this.trans = await detectTrans(this.elm);
+      this.loop();
+    }catch(e){
+      this.setConn("Not connected", "err"); log("Connect failed: "+e.message);
+      if(e.name !== "NotFoundError") this.alert("Couldn't connect", e.message);
+    }
+  },
+  disconnect(){ if(this.elm) this.elm.disconnect(); this.onDisconnected(); },
+  async readVin(){
+    const d = dataAfter(toBytes(await this.elm.cmd("0902", 5000)), 0x49, 0x02);
+    if(!d) return;
+    const vin = d.filter(b=>b>=48&&b<=90).map(b=>String.fromCharCode(b)).join("").slice(-17);
+    if(vin.length !== 17) return;
+    S.vehicle.vinRead = vin;
+    if(!S.vehicle.vin) S.vehicle.vin = vin;
+    log("VIN read from truck: "+vin + (S.vehicle.vin!==vin ? " (different from the one you entered)" : ""));
+    save(); render();
+  },
+  onDisconnected(){
+    if(this.mode==="obd"){ this.mode="off"; this.setConn("Not connected"); log("Adapter disconnected"); save(); }
+  },
+
+  async loop(){
+    let n = 0;
+    while(this.mode==="obd" && this.elm && this.elm.ready){
+      try{
+        for(const c of FAST) await readPid(this.elm, c);
+        if(n % 2 === 0) await readVolts(this.elm);
+        if(n % 3 === 0 && this.trans) await readTrans(this.elm, this.trans);
+        if(n % 5 === 0){ for(const c of SLOW) await readPid(this.elm, c); updateMilesFromDist(); }
+        if(n % 60 === 0) await readHealth(this.elm);
+        if(n % 30 === 0) save();
+        this.knockCheck(); fuelTick();
+      }catch(e){ log("Read error: "+e.message); }
+      n++;
+      await new Promise(r=>setTimeout(r, 150));
+    }
+  },
+
+  knockCheck(){
+    const warm = (L.coolant||0) > 170, light = (L.load||0) > 15 && (L.load||0) < 75, rpm = (L.rpm||0) > 1100;
+    if(warm && light && rpm && L.timing!=null && L.timing < 0){ if(knockArmed){ knockEvents++; knockArmed=false; log(`Knock watch: timing ${L.timing.toFixed(1)}° at ${L.load.toFixed(0)}% load`); } }
+    else if((L.timing||0) > 5) knockArmed = true;
+  },
+
+  toggleDemo(){
+    if(this.mode==="demo"){
+      clearInterval(this.timer); this.mode="off"; this.setConn("Not connected"); $("btnDemo").textContent="Start demo";
+      for(const k in L) delete L[k];
+      return;
+    }
+    if(this.mode==="obd") this.disconnect();
+    this.mode="demo"; this.setConn("Demo data", "demo"); $("btnDemo").textContent="Stop demo";
+    if(S.odo===0){ // sample history so the service page looks real
+      S.odo = 142350;
+      const ago = {oil:4450,rotate:4450,grease:5600,cabin:11800,airfilt:22350,brakefl:30350,diffs:27350,atf:52350,coolant:42350,plugs:22350};
+      const today = new Date();
+      S.services.forEach(s=>{ if(ago[s.key]!=null){ s.lastMiles = S.odo-ago[s.key]; s.lastDate = localDate(new Date(today - ago[s.key]/1000*30*864e5)); }});
+    }
+    this.timer = setInterval(()=>{ demoTick(++this.demoT); this.knockCheck(); }, 1000);
+    demoTick(0);
+  },
+
+  async refreshHealth(){
+    if(this.mode==="obd") await readHealth(this.elm);
+    render();
+  },
+
+  async sendRaw(){
+    const c = $("rawCmd").value.trim().toUpperCase();
+    if(!c) return;
+    if(!/^(AT[A-Z0-9 ]+|0[1-9][0-9A-F]*|21[0-9A-F]{2}|22[0-9A-F]{4})$/.test(c)){
+      log("Blocked: console only allows read requests (AT…, 01 to 09, 21xx, 22xxxx)"); return;
+    }
+    if(this.mode!=="obd"){ log("Connect the adapter first"); return; }
+    log("> "+c); log((await this.elm.cmd(c, 4000)).replace(/[\r\n]+/g," | "));
+  },
+
+  // ----- Service -----
+  done(key){
+    const s = S.services.find(x=>x.key===key);
+    this.form(`Log ${s.name}`, [
+      {id:"m", label:"Mileage", type:"number", value:Math.round(S.odo)},
+      {id:"d", label:"Date", type:"date", value:localDate()},
+    ], v => { s.lastMiles = +v.m; s.lastDate = v.d; save(); render(); });
+  },
+  editService(key){
+    const s = S.services.find(x=>x.key===key);
+    this.form(`Edit ${s.name}`, [
+      {id:"n", label:"Name", value:s.name},
+      {id:"mi", label:"Interval (miles)", type:"number", value:s.miles},
+      {id:"mo", label:"Interval (months, blank for none)", type:"number", value:s.months??""},
+      {id:"lm", label:"Last done at (miles)", type:"number", value:s.lastMiles??""},
+      {id:"ld", label:"Last done on", type:"date", value:s.lastDate??""},
+    ], v => {
+      s.name=v.n; s.miles=+v.mi||s.miles; s.months=v.mo?+v.mo:null;
+      s.lastMiles = v.lm===""?null:+v.lm; s.lastDate = v.ld||null; save(); render();
+    }, () => { S.services = S.services.filter(x=>x.key!==key); save(); render(); });
+  },
+  addService(){
+    this.form("New service item", [
+      {id:"n", label:"Name", value:""}, {id:"mi", label:"Interval (miles)", type:"number", value:10000},
+      {id:"mo", label:"Interval (months, optional)", type:"number", value:""},
+    ], v => { if(!v.n) return; S.services.push({key:"c"+Date.now(), name:v.n, miles:+v.mi, months:v.mo?+v.mo:null, lastMiles:null, lastDate:null}); save(); render(); });
+  },
+  logFill(){
+    const F = S.fuel;
+    this.form("Log fill up", [
+      {id:"g", label:"Gallons pumped (fill to the click)", type:"number", value:""},
+      {id:"d", label:"Date", type:"date", value:localDate()},
+    ], v => {
+      const gal = parseFloat(v.g); if(!(gal > 0)) return;
+      const mi = F.fillOdo!=null ? S.odo - F.fillOdo : F.fillMi;
+      if(F.fillOdo!=null || F.fillMi > 20){
+        if(F.fillGal > 2){ const ratio = Math.min(1.3, Math.max(0.7, gal / F.fillGal)); F.cal = +(F.cal * (0.5 + 0.5*ratio)).toFixed(4); }
+        F.fills.push({date:v.d, gal:+gal.toFixed(3), mi:+mi.toFixed(1), mpg:+(mi/gal).toFixed(1)});
+      }
+      F.fillGal = 0; F.fillMi = 0; F.fillOdo = S.odo; save(); render();
+    });
+  },
+  resetTrip(){ S.fuel.tripGal = 0; S.fuel.tripMi = 0; save(); render(); },
+  promptOdo(){
+    this.form("Set odometer", [{id:"o", label:"Miles on your dash", type:"number", value:Math.round(S.odo)}],
+      v => { S.odo = +v.o; S.odoSetAt = new Date().toISOString(); save(); render(); });
+  },
+
+  // ----- Settings -----
+  toggleTheme(){ S.theme = S.theme==="day"?"night":"day"; save(); document.body.classList.toggle("day", S.theme==="day"); $("btnTheme").textContent = S.theme==="day"?"Night mode":"Day mode"; },
+  async toggleWake(){
+    this.wakeOn = !this.wakeOn;
+    if(this.wakeOn) await this.requestWake(); else { try{ this.wake && await this.wake.release(); }catch(e){} this.wake=null; }
+    $("btnWake").textContent = "Keep screen on: " + (this.wakeOn?"on":"off");
+  },
+  async requestWake(){ try{ this.wake = await navigator.wakeLock.request("screen"); }catch(e){ log("Keep awake not supported here; use the tablet's display settings instead"); } },
+  toggleGps(){ S.gps = !S.gps; save(); S.gps ? startGps() : stopGps(); $("btnGps").textContent = "GPS backup: "+(S.gps?"on":"off"); },
+  exportData(){
+    const blob = new Blob([JSON.stringify(S,null,2)], {type:"application/json"});
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "tacodash-backup.json"; a.click();
+  },
+  importData(){
+    const i = document.createElement("input"); i.type="file"; i.accept=".json,application/json";
+    i.onchange = async () => { try{ S = JSON.parse(await i.files[0].text()); save(); render(); this.alert("Imported", "Your data was restored."); }catch(e){ this.alert("Import failed", "That file isn't a TacoDash backup."); } };
+    i.click();
+  },
+  resetAll(){
+    this.form("Reset everything?", [{id:"x", label:"Type RESET to erase mileage and service history", value:""}],
+      v => { if(v.x==="RESET"){ try{ localStorage.removeItem("tacodash.state"); }catch(e){} location.reload(); } });
+  },
+
+  // ----- Modal helpers (no browser dialogs) -----
+  form(title, fields, onSave, onDelete){
+    $("modalCard").innerHTML = `<h3 style="margin:0 0 12px">${title}</h3>` +
+      fields.map(f=>`<label class="muted">${f.label}</label><input id="f_${f.id}" type="${f.type||"text"}" value="${f.value??""}" style="margin:4px 0 12px">`).join("") +
+      `<div class="row"><button id="mSave">Save</button><button class="ghost" id="mCancel">Cancel</button>${onDelete?`<button class="danger" id="mDel" style="margin-left:auto">Delete</button>`:""}</div>`;
+    $("modal").classList.add("show");
+    $("mCancel").onclick = () => this.closeModal();
+    $("mSave").onclick = () => { const v={}; fields.forEach(f=>v[f.id]=$("f_"+f.id).value); this.closeModal(); onSave(v); };
+    if(onDelete) $("mDel").onclick = () => { this.closeModal(); onDelete(); };
+  },
+  alert(title, msg){
+    $("modalCard").innerHTML = `<h3 style="margin:0 0 8px">${title}</h3><p class="muted">${msg}</p><div class="row"><button id="mOk">OK</button></div>`;
+    $("modal").classList.add("show"); $("mOk").onclick = () => this.closeModal();
+  },
+  closeModal(){ $("modal").classList.remove("show"); },
+};
+
+/* =====================================================================
+   Get Started
+   ===================================================================== */
+const Wizard = {
+  step: 0, d: null,
+  STEPS: ["truck","miles","tires","use","history","connect"],
+  open(step=0){
+    const oil = S.services.find(s=>s.key==="oil"), rot = S.services.find(s=>s.key==="rotate");
+    this.d = {...S.vehicle, odo: S.odo ? Math.round(S.odo) : "",
+      oilMi: oil?.lastMiles ?? "", oilDate: oil?.lastDate ?? "", rotMi: rot?.lastMiles ?? ""};
+    this.step = step; $("wizard").classList.add("show"); this.render();
+  },
+  grab(){ document.querySelectorAll("#wizard [data-k]").forEach(el => this.d[el.dataset.k] = el.value); },
+  pick(k, v){ this.grab(); this.d[k] = v; this.render(); },
+  next(){
+    this.grab();
+    if(this.STEPS[this.step]==="miles" && !(+this.d.odo > 0)){ $("wErr").textContent = "Enter the miles shown on your dash."; return; }
+    if(this.step < this.STEPS.length-1){ this.step++; this.render(); } else this.finish();
+  },
+  back(){ this.grab(); if(this.step>0){ this.step--; this.render(); } },
+  finish(action){
+    this.grab();
+    const d = this.d;
+    for(const k of ["name","year","model","engine","trans","drive","vin","stockTire","tire","use"]) S.vehicle[k] = (d[k]??"").toString().trim();
+    S.vehicle.vin = S.vehicle.vin.toUpperCase();
+    S.vehicle.tank = +d.tank || 21.1;
+    if(+d.odo > 0){ S.odo = +d.odo; S.odoSetAt = new Date().toISOString(); }
+    const oil = S.services.find(s=>s.key==="oil"), rot = S.services.find(s=>s.key==="rotate");
+    if(oil && d.oilMi!==""){ oil.lastMiles = +d.oilMi; oil.lastDate = d.oilDate || localDate(); }
+    if(rot && d.rotMi!==""){ rot.lastMiles = +d.rotMi; rot.lastDate = rot.lastDate || d.oilDate || localDate(); }
+    S.vehicle.setup = true; save();
+    $("wizard").classList.remove("show"); render();
+    if(action==="connect") App.connect();
+    if(action==="demo") App.toggleDemo();
+  },
+  inp(k, label, type="text", ph="", extra=""){ return `<div><label>${label}</label><input data-k="${k}" type="${type}" placeholder="${ph}" value="${this.d[k]??""}" ${extra}></div>`; },
+  render(){
+    const d = this.d, key = this.STEPS[this.step];
+    let h = "";
+    if(key==="truck") h = `<h1>Your truck</h1><p class="muted">TacoDash is tuned for this truck. Fix anything that's off.</p>
+      ${this.inp("name","Nickname (optional)","text","e.g. The Taco")}
+      <div class="two">${this.inp("year","Year")}${this.inp("drive","Drive")}</div>
+      ${this.inp("model","Make and model")}${this.inp("engine","Engine")}${this.inp("trans","Transmission")}
+      ${this.inp("vin","VIN (optional)","text","Read automatically when you connect",'autocapitalize="characters" maxlength="17"')}`;
+    if(key==="miles") h = `<h1>Mileage</h1><p class="muted">Your truck doesn't share its odometer over OBD, so enter what the dash shows. The app counts up from here.</p>
+      ${this.inp("odo","Odometer (miles)","number","e.g. 142350",'inputmode="numeric"')}<p class="badc" id="wErr"></p>`;
+    if(key==="tires"){
+      const a = tireDia(d.stockTire), b = tireDia(d.tire), f = a&&b ? b/a : 1;
+      h = `<h1>Tires</h1><p class="muted">Bigger or smaller tires make the truck under or over report speed and miles. The stock size is on the sticker in the driver's door jamb.</p>
+      ${this.inp("stockTire","Stock size (door sticker)","text","265/70R16")}${this.inp("tire","Size on the truck now","text","265/70R16 or 33x12.50R17")}
+      <p class="muted" style="margin-top:14px">${a&&b ? (Math.abs(f-1)<0.005 ? "Stock size. No correction needed." : `Your tires are ${((f-1)*100).toFixed(1)}% ${f>1?"taller":"shorter"}. When the dash shows 60 mph you're really going ${(60*f).toFixed(1)}. The app will correct speed, miles and MPG.`) : "Enter both sizes like 265/70R16 or 33x12.50R17."}</p>
+      <button class="ghost" onclick="Wizard.pick('tire', document.querySelector('[data-k=tire]').value)">Check correction</button>`;
+    }
+    if(key==="use") h = `<h1>How you use it</h1><p class="muted">Toyota recommends shorter intervals for hard use.</p>
+      <button class="choice ${d.use!=="severe"?"on":""}" onclick="Wizard.pick('use','normal')">Normal<small>Commuting and highway driving</small></button>
+      <button class="choice ${d.use==="severe"?"on":""}" onclick="Wizard.pick('use','severe')">Towing, off road, or dusty roads<small>Halves the intervals for air filters, diffs, trans fluid and driveshaft grease</small></button>
+      ${this.inp("tank","Fuel tank size (gallons)","number","21.1",'inputmode="decimal"')}<p class="muted">Used for driving range. 21.1 gallons is stock for your truck.</p>`;
+    if(key==="history") h = `<h1>Last services</h1><p class="muted">Get the most important two now. You can add the rest on the Service page any time. A receipt or the sticker on your windshield helps.</p>
+      <div class="two">${this.inp("oilMi","Last oil change (miles)","number","",'inputmode="numeric"')}${this.inp("oilDate","Date","date")}</div>
+      ${this.inp("rotMi","Last tire rotation (miles)","number","",'inputmode="numeric"')}`;
+    if(key==="connect") h = `<h1>Connect</h1><p class="muted">Plug the adapter into the port under the dash, left of the steering column. Turn the key to ON, then connect.</p>
+      <button class="choice" onclick="Wizard.finish('connect')">Connect my adapter<small>Pick it from the Bluetooth list</small></button>
+      <button class="choice" onclick="Wizard.finish('demo')">Try demo mode<small>See how it works with sample data</small></button>
+      <button class="choice" onclick="Wizard.finish()">Finish for now<small>Connect later from the Setup tab</small></button>`;
+    const last = this.step === this.STEPS.length-1;
+    $("wizard").innerHTML = `<div class="body"><div class="steps">${this.STEPS.map((_,i)=>`<i class="${i<=this.step?"on":""}"></i>`).join("")}</div>${h}</div>
+      <div class="foot">${this.step>0?`<button class="ghost" onclick="Wizard.back()">Back</button>`:""}${last?"":`<button onclick="Wizard.next()">Next</button>`}</div>`;
+  },
+};
+
+window.addEventListener("beforeunload", save);
+App.init();
+if(!S.vehicle.setup && !new URLSearchParams(location.search).has("demo")) Wizard.open(0);
+</script>
+</body>
+</html>
