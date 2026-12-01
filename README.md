@@ -11,7 +11,7 @@
 
 <p align="center">
   <b>Turn a $30 Bluetooth OBD2 adapter and your phone into a real time engine monitor, smog pre-check, service tracker and virtual dyno.</b><br>
-  One HTML file. No app store, no account, no server. Your data never leaves your phone.
+  One HTML file. No app store, no account, no server. Your data stays on your phone, or in your own Google Drive if you choose.
 </p>
 
 ---
@@ -35,6 +35,7 @@ Off the shelf scanner apps answer some of that, behind subscriptions, ads and lo
 | **⛽ Real MPG** | Calculated from airflow and fuel trims, then calibrated against your actual fill ups. |
 | **🗓️ Service tracker** | Mileage based and time based intervals, severe use mode, tire size correction, and one tap logging. |
 | **⏺️ Drive recorder** | Logs every reading once per second and exports a CSV plus summary through the iOS share sheet. Send it to Claude (or anyone) for analysis. |
+| **☁️ Automatic trip log** | Optional. Every drive records itself when the adapter connects and uploads to **your own** Google Drive through a small Google Apps Script you deploy. Drive keeps a running trip log and service status sheet, and emails you only when something needs attention: a new trouble code, high coolant or trans temp, low voltage, trims out of range, or a service coming due. Trips queue and retry when you're offline. |
 | **🧾 Technician report** | One tap bundle: VIN, calibration ID, codes, freeze frame, knock events, dyno result and last drive. |
 
 ## Screenshots
@@ -51,6 +52,9 @@ Off the shelf scanner apps answer some of that, behind subscriptions, ads and lo
     <td align="center"><img src="docs/screenshots/freeze-frame.png" width="200"><br><sub>Freeze frame</sub></td>
     <td align="center"><img src="docs/screenshots/drive-report.png" width="200"><br><sub>Drive report</sub></td>
     <td align="center"><img src="docs/screenshots/get-started.png" width="200"><br><sub>Get started</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/trip-upload.png" width="200"><br><sub>Trip upload</sub></td>
   </tr>
 </table>
 
@@ -76,13 +80,17 @@ flowchart LR
     D --> E[TacoDash<br>single HTML file]
     E --> F[(localStorage<br>on your phone)]
     E -- share sheet --> G[CSV and reports]
+    E -. optional .-> H[Your Google Apps Script]
+    H --> I[(Your Google Drive<br>trips, trip log,<br>service status)]
+    H -. only when needed .-> J[Email alert to you]
 ```
 
 * **Transport:** Web Bluetooth talks to the adapter's serial characteristic and speaks the ELM327 AT command set.
 * **Standard data:** SAE J1979 modes 01 (live data), 02 (freeze frame), 03, 07 and 0A (stored, pending and permanent codes) and 09 (VIN and calibration ID).
 * **Toyota data:** transmission temperature uses Toyota enhanced PIDs (mode 21). The app probes the known request codes and keeps whichever one the vehicle answers.
 * **Read only by design:** the app never sends commands that change anything on the vehicle. The built in console blocks anything that isn't a read request.
-* **No backend:** the whole app is one static `index.html` served by GitHub Pages. Nothing is uploaded anywhere.
+* **No backend:** the whole app is one static `index.html` served by GitHub Pages. There's no TacoDash server.
+* **Optional trip upload:** [`apps-script/Code.gs`](apps-script/Code.gs) is a Google Apps Script you deploy under your own Google account. The app posts each finished trip to it with a private key you choose. It saves the raw files, appends a row to `trip_log.csv`, rewrites `service_status.csv`, and emails you only on new problems.
 
 ### Estimates and their limits
 
@@ -110,6 +118,7 @@ Tested it on another vehicle? [Open an issue](../../issues) with your results.
 - [x] Drive recorder and share sheet export
 - [x] Knock snapshots, freeze frame and technician report
 - [x] Horsepower, torque and virtual dyno
+- [x] Automatic trip recording with upload to your own Google Drive and email alerts
 - [ ] Live vehicle validation on the 2014 Tacoma
 - [ ] "I hear it" button to tag knock events by ear
 - [ ] Native iPhone app (Capacitor): auto connect, background recording, alerts
@@ -118,7 +127,9 @@ Tested it on another vehicle? [Open an issue](../../issues) with your results.
 
 ## Privacy
 
-Everything you enter (odometer, VIN, service history) and everything the app records stays in your browser's local storage on your phone. There are no accounts, analytics or servers. Export and import live on the Setup tab if you want a backup.
+Everything you enter (odometer, VIN, service history) and everything the app records stays in your browser's local storage on your phone. There are no accounts, analytics or TacoDash servers. Export and import live on the Setup tab if you want a backup.
+
+Trip upload is **off until you set it up**. When you do, trips go only to the Apps Script you deployed under your own Google account, protected by a key only you know, and land in your own Google Drive. Keep your upload key out of the repo: `Code.gs` ships with the placeholder `CHANGE_ME`.
 
 ## Contributing
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 (2026-12-01)
+### Added
+* Auto record: every drive records itself when the adapter connects (trips under a minute are skipped)
+* Trip upload to your own Google Drive through a Google Apps Script (`apps-script/Code.gs`), with an offline retry queue
+* Script side processing: running trip log, service status sheet, and email alerts only for new problems
+### Fixed
+* Import data works reliably on iPhone
+### Docs
+* README, setup guide, screenshots, MIT license
+
 ## 0.5.0 (2026-11-30)
 ### Added
 * Estimated live horsepower and torque against the factory 1GR-FE curve
