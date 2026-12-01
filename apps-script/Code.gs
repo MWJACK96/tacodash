@@ -40,6 +40,11 @@ function doPost(e) {
     if (body.key !== UPLOAD_KEY) return reply({ ok: false, error: 'wrong key' });
     const root = getFolder(ROOT_PATH);
     const trips = getFolder(ROOT_PATH.concat('trips'));
+    // A test only proves the script can write to Drive: one file, replaced each time
+    if (body.meta && body.meta.test) {
+      writeText(root, 'upload-test.txt', 'TacoDash test upload OK at ' + new Date() + '\n');
+      return reply({ ok: true, test: true });
+    }
     const name = String(body.filename || ('tacodash-drive-' + Date.now())).replace(/[^\w.-]/g, '_');
     if (trips.getFilesByName(name + '.csv').hasNext()) return reply({ ok: true, duplicate: true, name: name });
 
@@ -48,7 +53,6 @@ function doPost(e) {
     if (body.meta) trips.createFile(name + '.json', JSON.stringify(body.meta, null, 1), MimeType.PLAIN_TEXT);
 
     const meta = body.meta || {};
-    if (meta.test) return reply({ ok: true, name: name, test: true });
 
     const flags = tripFlags(meta);
     appendCsv(root, 'trip_log.csv', TRIP_COLS, tripRow(meta, flags, name));
@@ -198,6 +202,11 @@ function appendCsv(folder, name, header, row) {
   } else {
     folder.createFile(name, csvLine(header) + '\n' + csvLine(row) + '\n', MimeType.CSV);
   }
+}
+
+function writeText(folder, name, text) {
+  const it = folder.getFilesByName(name);
+  if (it.hasNext()) it.next().setContent(text); else folder.createFile(name, text, MimeType.PLAIN_TEXT);
 }
 
 function writeCsv(folder, name, header, rows) {

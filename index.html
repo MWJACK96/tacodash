@@ -1518,8 +1518,12 @@ const Sync = {
   async test(){
     const c = this.cfg();
     if(!c.url || !c.key){ App.alert("Not set up", "Paste your upload address and key first."); return; }
-    try{ await this.post({filename:"tacodash-test-"+Date.now(), csv:"test,ok\n1,1", summary:"TacoDash test upload", meta:{test:true}}); App.alert("It works", "A test file landed in Google Drive under TacoDash/trips. You can delete it."); }
+    if(this.testing) return;
+    const btn = [...document.querySelectorAll("button")].find(b => b.textContent.trim()==="Test upload");
+    this.testing = true; if(btn){ btn.disabled = true; btn.textContent = "Testing..."; }
+    try{ await this.post({filename:"tacodash-test", csv:"", summary:"", meta:{test:true}}); App.alert("It works", "TacoDash can reach your Google Drive. The test updates one file, TacoDash/upload-test.txt."); }
     catch(e){ App.alert("Upload failed", e.message+". Check the address and key, and that the script is deployed with access set to Anyone."); }
+    finally{ this.testing = false; if(btn){ btn.disabled = false; btn.textContent = "Test upload"; } }
   },
   toggleAuto(){ S.autoRec = S.autoRec === false; save(); this.status(); },
   status(){
