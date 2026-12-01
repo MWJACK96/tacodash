@@ -60,6 +60,20 @@ Turn the key to ON (or start the engine) and open TacoDash. Get Started walks yo
 
 That gives you baseline fuel trims at idle, 2,500 RPM and cruise.
 
+## 7. Optional: automatic trip log in Google Drive
+
+With this on, every drive records itself when the adapter connects and uploads to your own Google Drive. You also get an email when something needs attention.
+
+1. Go to [script.google.com](https://script.google.com), create a project, and paste in [`apps-script/Code.gs`](../apps-script/Code.gs).
+2. Change `UPLOAD_KEY` to a private key of your own. **Don't commit your real key.**
+3. **Deploy, New deployment, Web app.** Execute as: Me. Who has access: Anyone. Approve the Drive and Gmail permissions.
+4. Copy the Web app address (it ends in `/exec`).
+5. In TacoDash: **Setup, Trip upload**. Paste the address and your key, then tap **Test upload**.
+
+Your trips land in `My Drive/TacoDash`: raw files in `trips/`, plus a running `trip_log.csv` and `service_status.csv`.
+
+To update the script later, use **Deploy, Manage deployments, edit, New version**. That keeps the same address, so nothing changes in the app.
+
 ## Troubleshooting
 
 | Problem | Fix |
@@ -68,4 +82,5 @@ That gives you baseline fuel trims at idle, 2,500 RPM and cruise.
 | Adapter doesn't appear in the list | Key to ON, adapter light on, phone within a few feet. Unplug and replug the adapter. |
 | Connects but no data | Copy the Setup log and open an issue. Your adapter may use a Bluetooth service ID the app doesn't know yet. |
 | Mileage drifts from the dash | Service tab, **Set odometer**. Check your tire sizes in Setup, Edit truck info. |
+| Trips not uploading | Setup, Trip upload: check the address ends in `/exec` and the key matches the script. Tap **Send waiting trips**. Trips queue on the phone until they go through. |
 | Update not showing | GitHub Pages can take up to 10 minutes. Refresh the page. |
