@@ -1290,8 +1290,20 @@ const App = {
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "tacodash-backup.json"; a.click();
   },
   importData(){
-    const i = document.createElement("input"); i.type="file"; i.accept=".json,application/json";
-    i.onchange = async () => { try{ S = JSON.parse(await i.files[0].text()); save(); render(); this.alert("Imported", "Your data was restored."); }catch(e){ this.alert("Import failed", "That file isn't a TacoDash backup."); } };
+    // iOS (Safari, Bluefy, home screen apps) can drop the change event on a file input that
+    // isn't in the page, and can grey out .json files, so keep the input attached and accept any file.
+    const i = document.createElement("input"); i.type="file"; i.style.display="none";
+    document.body.appendChild(i);
+    i.onchange = async () => {
+      try{
+        const f = i.files && i.files[0]; if(!f) return;
+        const data = JSON.parse(await f.text());
+        if(!data || !Array.isArray(data.services)) throw new Error("no services");
+        S = data; save(); render();
+        this.alert("Imported", `Your data was restored. Odometer ${Math.round(S.odo||0).toLocaleString()} mi, ${S.services.length} service items.`);
+      }catch(e){ this.alert("Import failed", "That file isn't a TacoDash backup."); }
+      finally{ i.remove(); }
+    };
     i.click();
   },
   resetAll(){
