@@ -150,6 +150,8 @@
     <!-- ENGINE -->
     <section class="page" id="p-engine">
       <div class="grid g3">
+        <div class="tile" id="t-hp"><div class="lab">HORSEPOWER (EST.)</div><div class="val"><span>--</span><span class="unit">hp</span></div><div class="sub" id="hpSub">Peak this drive --</div></div>
+        <div class="tile" id="t-tq"><div class="lab">TORQUE (EST.)</div><div class="val"><span>--</span><span class="unit">lb·ft</span></div><div class="sub">Rated 266 at 4,000 rpm</div></div>
         <div class="tile" id="t-timing"><div class="lab">IGNITION TIMING</div><div class="val"><span>--</span><span class="unit">°</span></div><div class="sub" id="knockSub">Knock watch: 0 events</div></div>
         <div class="tile" id="t-load"><div class="lab">ENGINE LOAD</div><div class="val"><span>--</span><span class="unit">%</span></div></div>
         <div class="tile" id="t-iat"><div class="lab">INTAKE AIR</div><div class="val"><span>--</span><span class="unit">°F</span></div></div>
@@ -161,6 +163,13 @@
         <div class="tile" id="t-rpm"><div class="lab">RPM</div><div class="val"><span>--</span></div></div>
       </div>
       <p class="muted" style="margin-top:14px">Knock watch counts moments where timing drops below 0° under light to medium load with the engine warm. Frequent events on hot days point to the spark knock bulletin (T-SB-0044-14).</p>
+      <h2>DYNO</h2>
+      <div class="card">
+        <div class="muted" style="margin-bottom:10px">Estimate real horsepower from a full throttle pull. Use an empty, flat, straight road where it's legal and safe, or a closed course. Have a passenger run the phone.</div>
+        <div class="two"><div><label class="muted">Truck weight with people and cargo (lb)</label><input id="dynoWeight" type="number" inputmode="numeric"></div>
+          <div><label class="muted">&nbsp;</label><button style="width:100%" onclick="Dyno.open()">Start dyno run</button></div></div>
+        <div id="dynoLast" style="margin-top:12px"></div>
+      </div>
       <h2>KNOCK EVENTS</h2>
       <div id="knockList"></div>
     </section>
@@ -311,7 +320,8 @@ let S = store.get("state", null) || {
   transProfile: null,
 };
 S.vehicle = Object.assign({setup:false, name:"", year:"2014", model:"Toyota Tacoma", engine:"4.0L V6 (1GR-FE)",
-  trans:"5 speed automatic", drive:"4x4", vin:"", vinRead:"", stockTire:"265/70R16", tire:"265/70R16", use:"normal", tank:21.1}, S.vehicle||{});
+  trans:"5 speed automatic", drive:"4x4", vin:"", vinRead:"", stockTire:"265/70R16", tire:"265/70R16", use:"normal", tank:21.1, weight:4450}, S.vehicle||{});
+S.dyno = S.dyno || [];
 S.knockLog = S.knockLog || [];
 S.freeze = S.freeze || null;
 S.fuel = Object.assign({tripGal:0, tripMi:0, lifeGal:0, lifeMi:0, fillGal:0, fillMi:0, fillOdo:null, cal:1, fills:[]}, S.fuel||{});
@@ -459,8 +469,8 @@ const PIDS = {
   "0131": {pid:0x31, f:d => (d[0]*256+d[1])*0.621371*tireFactor(), key:"dist"},  // miles since codes cleared
   "0130": {pid:0x30, f:d => d[0],                         key:"warmups"}, // warm ups since codes cleared
 };
-const FAST = ["010C","010D","0105","010E","0104","0110"];
-const SLOW = ["0106","0107","0108","0109","010F","0111","012F","0131","0130"];
+const FAST = ["010C","010D","0105","010E","0104","0110","0111"];
+const SLOW = ["0106","0107","0108","0109","010F","012F","0131","0130","0133"];
 
 async function readPid(elm, code){
   const def = PIDS[code];
@@ -573,6 +583,172 @@ function decodeReadiness(d){
 }
 
 /* =====================================================================
+   Power estimates. Factory 1GR-FE (2014 Tacoma) curve is approximate,
+   anchored to Toyota's ratings: 266 lb-ft at 4,000 rpm, 236 hp at 5,200 rpm.
+   ===================================================================== */
+const TQ_CURVE = [[1000,205],[1500,225],[2000,240],[2500,250],[3000,257],[3500,262],[4000,266],[4500,262],[5000,248],[5200,238.4],[5500,222],[6000,195]];
+function ratedTq(rpm){
+  const c = TQ_CURVE;
+  if(rpm <= c[0][0]) return c[0][1]*rpm/c[0][0];
+  for(let i=1;i<c.length;i++) if(rpm <= c[i][0]){ const [r0,t0]=c[i-1],[r1,t1]=c[i]; return t0+(t1-t0)*(rpm-r0)/(r1-r0); }
+  return c[c.length-1][1];
+}
+const ratedHp = rpm => ratedTq(rpm)*rpm/5252;
+const MAF_HP = 1.28;  // rule of thumb: about 1.28 crank hp per g/s of airflow at full throttle (gasoline, NA)
+let peakHp = 0;
+function powerTick(){
+  if(L.rpm==null || L.load==null || L.rpm < 500){ L.tq = null; L.hp = null; return; }
+  L.tq = Math.max(0, L.load/100 * ratedTq(L.rpm));
+  L.hp = L.tq * L.rpm / 5252;
+  L.hpMaf = L.maf!=null ? L.maf * MAF_HP : null;
+  if((L.tps||0) > 80 && L.hpMaf!=null) peakHp = Math.max(peakHp, Math.min(L.hp, L.hpMaf*1.05));
+  else if(L.hp > peakHp && (L.tps||0) > 80) peakHp = L.hp;
+}
+
+/* =====================================================================
+   Dyno: full throttle pull -> wheel hp from acceleration
+   P = (m*k*a + Crr*m*g + 0.5*rho*CdA*v^2) * v
+   ===================================================================== */
+const DYNO = {k:1.08, crr:0.015, cda:1.30, loss:0.18, g:9.81};   // rotating mass factor, rolling resistance, drag area m², 4x4 auto drivetrain loss
+const Dyno = {
+  state:"idle", samples:[], t0:0, rho:1.2,
+  open(){
+    if(App.mode === "off"){ App.alert("Connect first", "Connect your adapter (or start demo mode) before a dyno run."); return; }
+    const w = +$("dynoWeight").value; if(w > 2500 && w < 8000){ S.vehicle.weight = w; save(); }
+    $("modalCard").innerHTML = `<h3 style="margin:0 0 8px">Dyno run</h3>
+      <ol class="muted" style="padding-left:18px;line-height:1.5;margin:0 0 12px">
+        <li>Warm engine. Flat, straight, empty road where this is legal and safe.</li>
+        <li>If your shifter has 2 or 3, use it to hold one gear. In D the app keeps the pull up to the first upshift.</li>
+        <li>Roll at about 15 to 20 mph, tap Arm, then floor it.</li>
+        <li>Let off when you reach a safe speed. The run ends on its own.</li></ol>
+      <div id="dynoStatus" class="banner ok" style="justify-content:center">Ready</div>
+      <div class="row"><button id="dArm">Arm</button><button class="ghost" id="dCancel">Cancel</button></div>`;
+    $("modal").classList.add("show");
+    $("dArm").onclick = () => this.arm(); $("dCancel").onclick = () => { this.state="idle"; App.closeModal(); };
+  },
+  status(t, bad){ const el = $("dynoStatus"); if(el){ el.textContent = t; el.className = "banner "+(bad?"bad":"ok"); } },
+  arm(){
+    this.samples = []; this.state = "armed"; this.t0 = performance.now();
+    const kpa = L.baro!=null ? L.baro*3.386 : 101.3, tK = L.iat!=null ? (L.iat-32)*5/9+273.15 : 293;
+    this.rho = kpa*1000/(287.05*tK);
+    this.status("Armed. Floor it when ready.");
+    $("dArm").disabled = true;
+    if(App.mode === "demo") this.simulate();
+  },
+  add(sm){
+    if(this.state === "armed" && sm.tps >= 80){ this.state = "pull"; this.status("Recording pull…"); }
+    if(this.state !== "pull") return;
+    this.samples.push(sm);
+    const n = this.samples.length, maxRpm = Math.max(...this.samples.map(x=>x.rpm));
+    const ended = sm.tps < 60 || sm.rpm < maxRpm - 300 || (sm.t - this.samples[0].t) > 25;
+    if(ended && n > 3) this.finish();
+  },
+  finish(){
+    this.state = "idle";
+    const r = this.compute(this.samples, S.vehicle.weight);
+    if(!r){ this.status("Not enough clean data. Try a longer pull starting lower in the rev range.", true); $("dArm").disabled=false; return; }
+    r.at = new Date().toISOString(); r.demo = App.mode==="demo"; r.weight = S.vehicle.weight;
+    S.dyno.unshift(r); S.dyno = S.dyno.slice(0,5); save();
+    this.showResult(r); this.renderLast();
+  },
+  // Local linear regression for smoothed value and slope
+  fit(ts, ys, i, half){
+    let n=0,sx=0,sy=0,sxx=0,sxy=0;
+    for(let j=0;j<ts.length;j++){ if(Math.abs(ts[j]-ts[i])<=half){ n++; sx+=ts[j]; sy+=ys[j]; sxx+=ts[j]*ts[j]; sxy+=ts[j]*ys[j]; } }
+    const den = n*sxx-sx*sx; if(n<3||den===0) return null;
+    const b = (n*sxy-sx*sy)/den, a = (sy-b*sx)/n;
+    return {v:a+b*ts[i], slope:b};
+  },
+  compute(samples, weightLb){
+    // keep from first full-throttle sample to the end (finish() already trimmed at upshift / lift)
+    let seg = samples.filter(x => x.mph!=null && x.rpm!=null);
+    if(seg.length) { const maxR = Math.max(...seg.map(x=>x.rpm)); const iMax = seg.findIndex(x=>x.rpm===maxR); seg = seg.slice(0, iMax+1); }
+    if(seg.length < 8) return null;
+    const ts = seg.map(x=>x.t), dur = ts[ts.length-1]-ts[0];
+    const rpmSpan = seg[seg.length-1].rpm - seg[0].rpm;
+    if(dur < 2 || rpmSpan < 800) return null;
+    const m = weightLb*0.4536, vs = seg.map(x=>x.mph*0.44704), rs = seg.map(x=>x.rpm);
+    const pts = [];
+    for(let i=0;i<seg.length;i++){
+      const fv = this.fit(ts, vs, i, 1.2), fr = this.fit(ts, rs, i, 0.6);
+      if(!fv || !fr || fv.v < 2) continue;
+      const v = fv.v, a = fv.slope;
+      const P = (m*DYNO.k*a + DYNO.crr*m*DYNO.g + 0.5*this.rho*DYNO.cda*v*v) * v;
+      const whp = P/745.7;
+      if(whp > 0) pts.push({rpm:fr.v, whp, hp: whp/(1-DYNO.loss)});
+    }
+    if(pts.length < 5) return null;
+    // bin by 250 rpm
+    const bins = {};
+    for(const p of pts){ const b = Math.round(p.rpm/250)*250; (bins[b] ||= []).push(p); }
+    const curve = Object.keys(bins).map(Number).sort((a,b)=>a-b).map(b => {
+      const arr = bins[b], whp = arr.reduce((s,p)=>s+p.whp,0)/arr.length, hp = whp/(1-DYNO.loss);
+      return {rpm:b, whp:+whp.toFixed(1), hp:+hp.toFixed(1), tq:+(hp*5252/b).toFixed(1)};
+    }).filter(c => c.rpm >= 1000);
+    if(curve.length < 3) return null;
+    // 3 point smoothing so one noisy bin can't set the peak
+    const sm = curve.map((c,i) => { const w = curve.slice(Math.max(0,i-1), i+2); const hp = w.reduce((s,x)=>s+x.hp,0)/w.length;
+      return {rpm:c.rpm, hp:+hp.toFixed(1), whp:+(hp*(1-DYNO.loss)).toFixed(1), tq:+(hp*5252/c.rpm).toFixed(1)}; });
+    curve.splice(0, curve.length, ...sm);
+    const pk = curve.reduce((a,c)=>c.hp>a.hp?c:a), pt = curve.reduce((a,c)=>c.tq>a.tq?c:a);
+    const ratedAtPk = ratedHp(pk.rpm);
+    return {curve, peakWhp:pk.whp, peakHp:pk.hp, peakHpRpm:pk.rpm, peakTq:pt.tq, peakTqRpm:pt.rpm,
+      pctOfRated: pk.hp/ratedAtPk*100, rpmFrom:Math.round(seg[0].rpm), rpmTo:Math.round(seg[seg.length-1].rpm), secs:+dur.toFixed(1)};
+  },
+  chart(r){
+    const W=340,H=200,x0=34,y0=10,x1=W-8,y1=H-24, rMin=1000, rMax=6000, yMax=280;
+    const X = rpm => x0+(rpm-rMin)/(rMax-rMin)*(x1-x0), Y = v => y1-(v/yMax)*(y1-y0);
+    const line = (pts, col, dash) => `<polyline fill="none" stroke="${col}" stroke-width="2.5" ${dash?'stroke-dasharray="5 4"':''} points="${pts.map(p=>X(p[0]).toFixed(1)+","+Y(p[1]).toFixed(1)).join(" ")}"/>`;
+    const rated = []; for(let rpm=1000;rpm<=6000;rpm+=100) rated.push(rpm);
+    let g = "";
+    for(let v=0; v<=yMax; v+=50) g += `<line x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${x0-4}" y="${Y(v)+4}" font-size="10" text-anchor="end" fill="var(--dim)">${v}</text>`;
+    for(let rpm=1000; rpm<=6000; rpm+=1000) g += `<text x="${X(rpm)}" y="${H-8}" font-size="10" text-anchor="middle" fill="var(--dim)">${rpm/1000}k</text>`;
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:520px;display:block">${g}
+      ${line(rated.map(r=>[r,ratedHp(r)]),"var(--dim)",true)}${line(rated.map(r=>[r,ratedTq(r)]),"var(--dim)",true)}
+      ${line(r.curve.map(c=>[c.rpm,c.hp]),"var(--accent)")}${line(r.curve.map(c=>[c.rpm,c.tq]),"var(--warn)")}</svg>
+      <div class="muted" style="font-size:12px;margin-top:4px"><span style="color:var(--accent)">━</span> est. hp &nbsp; <span style="color:var(--warn)">━</span> est. lb·ft &nbsp; ┅ factory rating (approx.)</div>`;
+  },
+  resultHtml(r){
+    return `${this.chart(r)}<div class="sumgrid">
+      <span>Peak at the wheels</span><b>${r.peakWhp.toFixed(0)} whp at ${r.peakHpRpm} rpm</b>
+      <span>Est. at the crank</span><b>${r.peakHp.toFixed(0)} hp (rated 236)</b>
+      <span>Est. peak torque</span><b>${r.peakTq.toFixed(0)} lb·ft at ${r.peakTqRpm} rpm</b>
+      <span>vs factory at that rpm</span><b>${r.pctOfRated.toFixed(0)}%</b>
+      <span>Pull</span><b>${r.rpmFrom} to ${r.rpmTo} rpm, ${r.secs}s</b></div>`;
+  },
+  showResult(r){
+    $("modalCard").innerHTML = `<h3 style="margin:0">Dyno result${r.demo?" (demo)":""}</h3>${this.resultHtml(r)}
+      <p class="muted">Estimates. Repeat 2 or 3 runs in the same spot and compare. Wind, grade and weight all shift the number.</p>
+      <div class="row"><button id="dAgain">Run again</button><button class="ghost" id="dClose">Close</button></div>`;
+    $("dAgain").onclick = () => this.open(); $("dClose").onclick = () => App.closeModal();
+  },
+  renderLast(){
+    const el = $("dynoLast"); if(!el) return;
+    if($("dynoWeight") && !$("dynoWeight").value) $("dynoWeight").value = S.vehicle.weight;
+    const runs = S.dyno;
+    el.innerHTML = runs.length ? `<div class="lab muted">LAST RUN · ${new Date(runs[0].at).toLocaleDateString()}${runs[0].demo?" (demo)":""}</div>${this.resultHtml(runs[0])}
+      ${runs.length>1?`<div class="muted" style="font-size:13px">Earlier: ${runs.slice(1).map(x=>`${x.peakHp.toFixed(0)} hp (${new Date(x.at).toLocaleDateString()})`).join(" · ")}</div>`:""}` : "";
+  },
+  // Demo: simulate a 3rd gear pull with a healthy engine at 95% of rating
+  simulate(){
+    const m = S.vehicle.weight*0.4536, rpmPerMph = 72;
+    let mph = 22, t = 0, i = 0;
+    const timer = setInterval(() => {
+      for(let k=0;k<3;k++){
+        const rpm = mph*rpmPerMph, v = mph*0.44704;
+        const whp = ratedHp(rpm)*0.95*(1-DYNO.loss), P = whp*745.7;
+        const a = (P/v - DYNO.crr*m*DYNO.g - 0.5*this.rho*DYNO.cda*v*v)/(m*DYNO.k);
+        mph += a*0.1/0.44704; t += 0.1;
+      }
+      const rpm = mph*rpmPerMph, up = rpm > 5800;
+      const sm = {t, mph: Math.round(mph*1.609)/1.609, rpm: up ? rpm*0.68 : rpm + (Math.random()-.5)*30, tps: 100, maf: rpm*0.031};
+      this.add(sm);
+      if(this.state !== "pull" && this.state !== "armed" || ++i > 300) clearInterval(timer);
+    }, 50);
+  },
+};
+
+/* =====================================================================
    Freeze frame (Mode 02): the truck's snapshot from when a code set
    ===================================================================== */
 const FF_PIDS = ["04","05","06","07","08","09","0C","0D","0E","0F","10","11"];
@@ -662,6 +838,8 @@ const Tech = {
       `Knock watch events (timing below 0° under light to medium load, engine warm): ${S.knockLog.filter(e=>!e.demo).length}`,
       ...S.knockLog.filter(e=>!e.demo).slice(-15).map(e=>"  "+this.plain(e)),
     ];
+    const dy = S.dyno.find(d=>!d.demo);
+    if(dy) lines.push(``, `Dyno estimate (${new Date(dy.at).toLocaleDateString()}): ${dy.peakWhp.toFixed(0)} whp at ${dy.peakHpRpm} rpm, about ${dy.peakHp.toFixed(0)} hp at the crank (${dy.pctOfRated.toFixed(0)}% of factory at that rpm)`);
     if(Rec.last){ lines.push(``, `LAST RECORDED DRIVE`, Rec.summaryText(Rec.last)); }
     lines.push(``, `Note: TacoDash reads generic OBD2 data plus Toyota Mode 21 transmission temps. Please confirm with Techstream (knock feedback and knock correction learned values) and check whether a newer calibration supersedes T-SB-0044-14.`);
     return lines.join("\n");
@@ -783,7 +961,7 @@ function demoTick(t){
     L.healthAt = Date.now();
   }
   S.odo += mph/3600; // 1 s ticks
-  fuelTick(1);
+  fuelTick(1); powerTick();
 }
 
 /* =====================================================================
@@ -835,7 +1013,9 @@ function render(){
 
   setTile("t-timing", L.timing, 1, running && L.timing!=null && L.timing<0 ? "warn" : null);
   setTile("t-load", L.load, 0); setTile("t-iat", L.iat, 0); setTile("t-maf", L.maf, 1);
-  setTile("t-tps", L.tps, 0); setTile("t-baro", L.baro, 1);
+  setTile("t-tps", L.tps, 0);
+  setTile("t-hp", L.hp, 0); setTile("t-tq", L.tq, 0);
+  $("hpSub").textContent = `Peak this drive ${peakHp ? Math.round(peakHp)+" hp" : "--"}${L.hpMaf!=null && (L.tps||0)>80 ? " · airflow est "+Math.round(L.hpMaf) : ""}`; setTile("t-baro", L.baro, 1);
   setTile("t-tconv", L.tconv, 0, lvl(L.tconv, LIMITS.transWarn+10, LIMITS.transBad+10));
   for(const b of [1,2]){
     const s=L["stft"+b], l=L["ltft"+b], tot = s==null?null: s+(l||0);
@@ -973,6 +1153,11 @@ const App = {
   async loop(){
     let n = 0;
     while(this.mode==="obd" && this.elm && this.elm.ready){
+      if(Dyno.state === "armed" || Dyno.state === "pull"){
+        for(const c of ["010D","010C","0111"]) await readPid(this.elm, c);
+        Dyno.add({t: performance.now()/1000, mph: L.mph, rpm: L.rpm, tps: L.tps, maf: L.maf});
+        continue;
+      }
       try{
         for(const c of FAST) await readPid(this.elm, c);
         if(n % 2 === 0) await readVolts(this.elm);
@@ -980,7 +1165,7 @@ const App = {
         if(n % 5 === 0){ for(const c of SLOW) await readPid(this.elm, c); updateMilesFromDist(); }
         if(n % 60 === 0) await readHealth(this.elm);
         if(n % 30 === 0) save();
-        this.knockCheck(); fuelTick();
+        this.knockCheck(); fuelTick(); powerTick();
       }catch(e){ log("Read error: "+e.message); }
       n++;
       await new Promise(r=>setTimeout(r, 150));
@@ -1325,6 +1510,7 @@ window.addEventListener("beforeunload", save);
 App.init();
 Rec.init();
 Knock.render();
+Dyno.renderLast();
 if(!S.vehicle.setup && !new URLSearchParams(location.search).has("demo")) Wizard.open(0);
 </script>
 </body>
