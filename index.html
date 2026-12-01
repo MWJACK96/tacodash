@@ -242,6 +242,19 @@
         <pre id="log"></pre>
       </div>
       <div class="card">
+        <div class="lab muted" style="margin-bottom:8px">TRIP UPLOAD</div>
+        <label class="muted">Upload address (from your Google Apps Script)</label>
+        <input id="syncUrl" placeholder="https://script.google.com/macros/s/.../exec" style="margin:4px 0 12px" onchange="Sync.saveCfg()">
+        <label class="muted">Upload key</label>
+        <input id="syncKey" placeholder="Same key as in the script" style="margin:4px 0 12px" onchange="Sync.saveCfg()">
+        <div class="row">
+          <button class="ghost" id="btnAutoRec" onclick="Sync.toggleAuto()">Auto record trips: on</button>
+          <button class="ghost" onclick="Sync.test()">Test upload</button>
+          <button class="ghost" onclick="Sync.flush(true)">Send waiting trips</button>
+        </div>
+        <p class="muted" id="syncStatus"></p>
+      </div>
+      <div class="card">
         <div class="lab muted" style="margin-bottom:8px">LAST RECORDED DRIVE</div>
         <div id="recBox" class="muted">No recordings yet. Tap Record at the top before a drive.</div>
       </div>
@@ -1129,6 +1142,8 @@ const App = {
       this.mode = "obd"; this.setConn(name, "on"); log("Connected to "+name);
       await this.readVin();
       this.trans = await detectTrans(this.elm);
+      if(Rec.on && Rec.dropTimer){ clearTimeout(Rec.dropTimer); Rec.dropTimer = null; log("Adapter back, trip continues"); }
+      else if(S.autoRec !== false && !Rec.on) Rec.start(true);
       this.loop();
     }catch(e){
       this.setConn("Not connected", "err"); log("Connect failed: "+e.message);
@@ -1147,7 +1162,9 @@ const App = {
     save(); render();
   },
   onDisconnected(){
-    if(this.mode==="obd"){ this.mode="off"; this.setConn("Not connected"); log("Adapter disconnected"); save(); }
+    if(this.mode==="obd"){ this.mode="off"; this.setConn("Not connected"); log("Adapter disconnected"); save();
+      if(Rec.on && Rec.auto && !Rec.dropTimer) Rec.dropTimer = setTimeout(() => { Rec.dropTimer = null; if(Rec.on && App.mode!=="obd") Rec.stop({auto:true, reason:"adapter off"}); }, 60000);
+    }
   },
 
   async loop(){
@@ -1313,20 +1330,24 @@ const Rec = {
   init(){
     this.last = store.get("lastRec", null);
     const live = store.get("recLive", null);     // recover a drive interrupted by the app closing
-    if(live && live.rows && live.rows.length > 10 && !this.last){ this.last = this.summarize(live); store.set("lastRec", this.last); }
+    if(live && live.rows && live.rows.length > 10){ this.last = this.summarize(live); store.set("lastRec", this.last); Sync.send(this.last); }
     store.set("recLive", null);
     this.renderBox();
   },
   toggle(){ this.on ? this.stop() : this.start(); },
-  start(){
+  start(auto=false){
     if(App.mode === "off"){ App.alert("Connect first", "Connect your adapter on the Setup tab (or start demo mode), then tap Record."); return; }
-    this.on = true; this.rows = []; this.t0 = Date.now();
+    this.auto = auto; this.zeroSince = null; this.on = true; this.rows = []; this.t0 = Date.now();
     this.startOdo = S.odo; this.startGal = S.fuel.lifeGal; this.startKnock = knockEvents;
     this.timer = setInterval(() => this.sample(), 1000);
     $("recBtn").classList.add("rec"); log("Recording started");
   },
   sample(){
-    if(App.mode === "off") return;   // adapter dropped; keep waiting
+    if(App.mode === "off") return;   // adapter dropped; keep waiting (auto trips stop after a grace period)
+    if(this.auto && App.mode === "obd"){   // engine off while the adapter stays powered
+      if(L.rpm != null && L.rpm < 100){ this.zeroSince = this.zeroSince || Date.now(); if(Date.now()-this.zeroSince > 120000){ this.stop({auto:true, reason:"engine off"}); return; } }
+      else this.zeroSince = null;
+    }
     const t = Math.round((Date.now()-this.t0)/1000);
     const r = {time:new Date().toLocaleTimeString([], {hour12:false}), t, odo:+S.odo.toFixed(2), knock:knockEvents-this.startKnock};
     for(const [k] of REC_COLS) if(r[k]===undefined) r[k] = L[k]!=null && isFinite(L[k]) ? +(+L[k]).toFixed(k==="volts"||k==="odo"?2:1) : "";
@@ -1335,14 +1356,17 @@ const Rec = {
     $("recText").textContent = `${Math.floor(t/60)}:${String(t%60).padStart(2,"0")}`;
   },
   pack(){ return {start:this.t0, end:Date.now(), rows:this.rows, miles:S.odo-this.startOdo, gal:S.fuel.lifeGal-this.startGal,
-    dtcs:(L.dtcs||[]).map(d=>d.c+" ("+d.t+")"), calIds:L.calIds||[], vin:S.vehicle.vin, smog:smogCheck()?.verdict||null}; },
-  stop(){
-    clearInterval(this.timer); this.on = false;
+    dtcs:(L.dtcs||[]).map(d=>d.c+" ("+d.t+")"), calIds:L.calIds||[], vin:S.vehicle.vin, smog:smogCheck()?.verdict||null, demo: App.mode==="demo"}; },
+  stop(opts={}){
+    clearInterval(this.timer); this.on = false; this.zeroSince = null; clearTimeout(this.dropTimer); this.dropTimer = null;
     $("recBtn").classList.remove("rec"); $("recText").textContent = "Record";
     store.set("recLive", null);
-    if(this.rows.length < 5){ App.alert("Too short", "That recording was under 5 seconds, so it wasn't saved."); return; }
+    const minRows = opts.auto ? 60 : 5;   // auto trips under a minute are just key cycles
+    if(this.rows.length < minRows){ if(!opts.auto) App.alert("Too short", "That recording was under 5 seconds, so it wasn't saved."); else log("Auto trip under a minute, not saved"); return; }
     this.last = this.summarize(this.pack()); store.set("lastRec", this.last);
-    log("Recording saved: "+this.rows.length+" samples"); this.renderBox(); this.showSummary();
+    log("Recording saved: "+this.rows.length+" samples"+(opts.reason?" ("+opts.reason+")":"")); this.renderBox();
+    Sync.send(this.last);
+    if(!opts.auto) this.showSummary();
   },
   summarize(p){
     const rows = p.rows, warm = rows.filter(r => r.coolant!=="" && r.coolant > 170);
@@ -1361,7 +1385,7 @@ const Rec = {
       voltsMin: mn(running,"volts"), voltsAvg: avg(running,"volts"), iatMax: mx(rows,"iat"),
       knock: rows.length ? rows[rows.length-1].knock : 0, timingMin: mn(warm.filter(r=>r.rpm>1100),"timing"),
       idle: total(idle), rev: total(rev), cruise: total(cruise),
-      dtcs: p.dtcs, calIds: p.calIds, vin: p.vin, smog: p.smog, rows,
+      dtcs: p.dtcs, calIds: p.calIds, vin: p.vin, smog: p.smog, demo: !!p.demo, rows,
     };
     return sum;
   },
@@ -1437,6 +1461,70 @@ const Rec = {
 };
 
 /* =====================================================================
+   Trip upload: sends each finished drive to a Google Apps Script,
+   which saves it in Google Drive under TacoDash/inbox
+   ===================================================================== */
+const Sync = {
+  cfg(){ return store.get("sync", {url:"", key:""}); },
+  saveCfg(){ store.set("sync", {url:$("syncUrl").value.trim(), key:$("syncKey").value.trim()}); this.status(); this.flush(); },
+  queue(){ return store.get("syncQueue", []); },
+  setQueue(q){ store.set("syncQueue", q.slice(-10)); },   // keep at most 10 waiting trips
+  payload(s){
+    const {rows, ...meta} = s;
+    meta.odoEnd = Math.round(S.odo); meta.vehicle = S.vehicle.year+" "+S.vehicle.model;
+    return {filename: Rec.fileBase(s), csv: Rec.csv(s), summary: Rec.summaryText(s), meta};
+  },
+  send(s){
+    if(!s || s.demo) return;   // demo drives never upload
+    const p = this.payload(s), q = this.queue().filter(x => x.filename !== p.filename);
+    q.push(p); this.setQueue(q); this.flush();
+  },
+  async post(body){
+    const c = this.cfg();
+    const r = await fetch(c.url, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify({key:c.key, ...body})});
+    const j = await r.json();
+    if(!j.ok) throw new Error(j.error || "upload refused");
+    return j;
+  },
+  busy:false,
+  async flush(manual=false){
+    const c = this.cfg();
+    if(!c.url || !c.key){ this.status(); if(manual) App.alert("Not set up", "Paste your upload address and key first."); return; }
+    if(this.busy) return; this.busy = true;
+    let q, sent = 0;
+    while((q = this.queue()).length){
+      try{ await this.post(q[0]); log("Trip uploaded: "+q[0].filename); this.setQueue(this.queue().filter(x => x.filename !== q[0].filename)); sent++; }
+      catch(e){ log("Upload waiting (will retry): "+e.message); break; }
+    }
+    this.busy = false;
+    if(sent) store.set("syncLast", new Date().toISOString());
+    this.status();
+    if(manual) App.alert(q.length ? "Some trips still waiting" : "All sent", q.length ? `${q.length} trip(s) couldn't upload yet. TacoDash will retry when you're online.` : "Every trip is in your Google Drive.");
+  },
+  async test(){
+    const c = this.cfg();
+    if(!c.url || !c.key){ App.alert("Not set up", "Paste your upload address and key first."); return; }
+    try{ await this.post({filename:"tacodash-test-"+Date.now(), csv:"test,ok\n1,1", summary:"TacoDash test upload", meta:{test:true}}); App.alert("It works", "A test file landed in Google Drive under TacoDash/inbox. You can delete it."); }
+    catch(e){ App.alert("Upload failed", e.message+". Check the address and key, and that the script is deployed with access set to Anyone."); }
+  },
+  toggleAuto(){ S.autoRec = S.autoRec === false; save(); this.status(); },
+  status(){
+    const c = this.cfg(), q = this.queue().length, last = store.get("syncLast", null);
+    if($("syncUrl") && document.activeElement !== $("syncUrl")) $("syncUrl").value = c.url;
+    if($("syncKey") && document.activeElement !== $("syncKey")) $("syncKey").value = c.key;
+    if($("btnAutoRec")) $("btnAutoRec").textContent = "Auto record trips: " + (S.autoRec === false ? "off" : "on");
+    if($("syncStatus")) $("syncStatus").textContent = !c.url ? "Not set up yet. Trips still save on this phone."
+      : (q ? `${q} trip(s) waiting to upload. ` : "Nothing waiting. ") + (last ? "Last upload "+new Date(last).toLocaleString([], {dateStyle:"medium", timeStyle:"short"})+"." : "No uploads yet.");
+  },
+  init(){
+    this.status();
+    this.flush();
+    window.addEventListener("online", () => this.flush());
+    document.addEventListener("visibilitychange", () => { if(document.visibilityState==="visible") this.flush(); });
+  },
+};
+
+/* =====================================================================
    Get Started
    ===================================================================== */
 const Wizard = {
@@ -1508,6 +1596,7 @@ const Wizard = {
 
 window.addEventListener("beforeunload", save);
 App.init();
+Sync.init();
 Rec.init();
 Knock.render();
 Dyno.renderLast();
