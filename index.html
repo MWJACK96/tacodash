@@ -1474,7 +1474,7 @@ const Rec = {
 
 /* =====================================================================
    Trip upload: sends each finished drive to a Google Apps Script,
-   which saves it in Google Drive under TacoDash/inbox
+   which saves it in Google Drive under TacoDash/trips
    ===================================================================== */
 const Sync = {
   cfg(){ return store.get("sync", {url:"", key:""}); },
@@ -1484,6 +1484,8 @@ const Sync = {
   payload(s){
     const {rows, ...meta} = s;
     meta.odoEnd = Math.round(S.odo); meta.vehicle = S.vehicle.year+" "+S.vehicle.model;
+    // Service schedule travels with each trip so the upload script can keep service_status.csv current
+    meta.services = S.services.map(x => ({name:x.name, miles:effMiles(x), months:x.months, lastMiles:x.lastMiles, lastDate:x.lastDate}));
     return {filename: Rec.fileBase(s), csv: Rec.csv(s), summary: Rec.summaryText(s), meta};
   },
   send(s){
@@ -1516,7 +1518,7 @@ const Sync = {
   async test(){
     const c = this.cfg();
     if(!c.url || !c.key){ App.alert("Not set up", "Paste your upload address and key first."); return; }
-    try{ await this.post({filename:"tacodash-test-"+Date.now(), csv:"test,ok\n1,1", summary:"TacoDash test upload", meta:{test:true}}); App.alert("It works", "A test file landed in Google Drive under TacoDash/inbox. You can delete it."); }
+    try{ await this.post({filename:"tacodash-test-"+Date.now(), csv:"test,ok\n1,1", summary:"TacoDash test upload", meta:{test:true}}); App.alert("It works", "A test file landed in Google Drive under TacoDash/trips. You can delete it."); }
     catch(e){ App.alert("Upload failed", e.message+". Check the address and key, and that the script is deployed with access set to Anyone."); }
   },
   toggleAuto(){ S.autoRec = S.autoRec === false; save(); this.status(); },
