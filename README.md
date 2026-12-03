@@ -70,6 +70,7 @@ TacoDash is now running on the real truck. Every test, what broke, and what got 
 | ✅ Fuel trims, both banks | ⏳ MPG and Range accuracy (needs a fill up) |
 | ✅ Trans fluid and torque converter temps (Toyota PID 2182) | ⏳ Freeze frame and technician report |
 | ✅ Battery voltage, which caught a real charging problem on the first drive | |
+| ✅ Calibration ID: confirmed the knock software update (TSB T‑SB‑0044‑14) **is installed**, and the truck still knocks. [Investigation](docs/FIELD_TESTS.md#key-finding-the-knock-software-update-is-installed-and-the-truck-still-knocks) | |
 | ✅ Auto record and Google Drive upload | |
 
 <p align="center"><img src="docs/field-tests/engine-start-voltage.png" alt="Battery voltage through an engine start, from a real test" width="90%"></p>

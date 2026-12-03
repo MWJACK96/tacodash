@@ -22,6 +22,7 @@ Raw trip files from these tests are in [`samples/`](../samples/). No GPS is reco
 | Battery voltage | ✅ Working | Already caught a real charging issue (Test 4) |
 | Auto record and Google Drive upload | ✅ Working | Every test below uploaded on its own |
 | Fuel level | ❌ Not supported by this truck | Replaced with estimated Range (v0.6.1) |
+| Spark knock (TSB T‑SB‑0044‑14) | 🔍 Under investigation | Software update confirmed installed, knock still heard. See below |
 | Knock detection | ⏳ Untested | No knock events yet in calm driving |
 | Smog pre-check | ⏳ Untested on the truck | Works in demo mode |
 | Dyno | ⏳ Untested on the truck | Needs a safe, legal full throttle pull |
@@ -75,6 +76,24 @@ Raw trip files from these tests are in [`samples/`](../samples/). No GPS is reco
 **Takeaways:** the alternator is producing some charge (voltage rose 1.6 V at start), but it stays well under the normal range, and the battery is deeply discharged. Already checked: battery under a year old, clean terminals, intact 140A ALT and 7.5A ALT‑S fuses, belt replaced April 2025, no battery light on the dash.
 **Next:** a free parts store charging system test, with TacoDash running at the same time to check the adapter's voltage reading against a real tester. If the adapter reads low, a voltage calibration setting gets added.
 
+### Key finding: the knock software update is installed, and the truck still knocks
+This is the reason TacoDash exists, so it gets its own entry.
+
+Toyota bulletin **T‑SB‑0044‑14** addresses spark knock on this engine with an ECM software update. The calibration ID read from the truck over mode 09 is **`30480100`**, which confirms the update **was applied** (most likely around 2018 or 2019). The knock is still there.
+
+**What this rules out**
+* The software update was never installed (confirmed installed)
+* Spark plugs: replaced at 90,000 miles in April 2025 by a Toyota shop in Dallas, with Denso/OEM plugs
+
+**What's left to investigate**
+* Carbon buildup in the combustion chambers or on the valves
+* A lean condition under load (fuel trims look healthy at light load so far, see Test 3)
+* Hot intake air raising knock tendency
+* Fuel quality or octane
+* A noise that sounds like knock but isn't detonation (heat shields, exhaust, valvetrain)
+
+**Plan:** record many drives, especially the conditions where the knock happens (light throttle climbs, lugging at low RPM, hot days), and capture a knock snapshot each time: RPM, load, timing, intake temp, coolant temp, and fuel trims on both banks. Then take the technician report to the dealer, showing the update is already installed and the knock happens anyway, with the data on when.
+
 ### Finding: no fuel level on this truck
 The 2014 Tacoma does not answer the standard fuel level request (`012F`), so the Fuel tile always showed `--`.
 **Change (v0.6.1):** the tile is now **Range**. After a full fill up is logged, the app subtracts the fuel burned (from the airflow sensor and fuel trims) from the 21.1 gallon tank and multiplies by real MPG.
@@ -86,4 +105,5 @@ The 2014 Tacoma does not answer the standard fuel level request (`012F`), so the
 * First logged fill up, to check MPG and Range accuracy
 * A longer highway drive, for transmission temps under steady load
 * Smog pre-check on the truck
-* Logging knock events as they happen, for the dealer visit
+* **Knock drives:** record drives in the conditions where the knock happens, and capture snapshots for the dealer
+* An "I hear it" button to tag knock by ear, so the data shows exactly when it was heard
