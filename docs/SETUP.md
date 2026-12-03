@@ -7,7 +7,7 @@ About 10 minutes, most of it in the driveway.
 | Item | Notes |
 |---|---|
 | Phone | iPhone (with the Bluefy browser) or Android (Chrome) |
-| BLE OBD2 adapter | Tested target: **Vgate iCar Pro BLE 4.0**. The listing must say BLE or Bluetooth 4.0. Classic Bluetooth and WiFi models won't connect. |
+| BLE OBD2 adapter | Tested target: **[Vgate iCar Pro BLE 4.0](https://www.amazon.com/dp/B06XGB4873)**. The listing must say BLE or Bluetooth 4.0. Classic Bluetooth and WiFi models won't connect. |
 | Vehicle | Any OBD2 vehicle for standard data. Toyota specific features target the 2012 to 2015 Tacoma 4.0L V6. |
 
 ## 1. Prepare your phone

@@ -83,7 +83,7 @@ Watch the repo (Watch → Custom → Releases) to get notified when new versions
 
 **In your vehicle:**
 
-1. Get a **Bluetooth Low Energy** OBD2 adapter. Tested target: Vgate iCar Pro BLE 4.0 (about $30). Classic Bluetooth and WiFi adapters won't work.
+1. Get a **Bluetooth Low Energy** OBD2 adapter. Tested target: [Vgate iCar Pro BLE 4.0](https://www.amazon.com/dp/B06XGB4873) (about $30). Classic Bluetooth and WiFi adapters won't work.
 2. On iPhone, install the free [Bluefy](https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055) browser (Safari doesn't expose Bluetooth to web pages). On Android, use Chrome.
 3. Open **[mwjack96.github.io/tacodash](https://mwjack96.github.io/tacodash/)**, plug in the adapter, turn the key, and follow Get Started.
 
