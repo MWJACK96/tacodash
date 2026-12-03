@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased: test build at `/next/` (2026-12-03)
+### Changed
+* App split into job files (Bluetooth, truck data, diagnostics, calculations, screens, recorder, setup). Same behavior, easier to work on. See `next/README.md`.
+### Added
+* **I hear knock** button on the Drive tab. Tap it the moment you hear knock. It saves the conditions, then checks timing from 10 seconds before to 5 seconds after and tells you whether the ECU pulled timing.
+* Heard knock events in the knock list, technician report, knock CSV, drive summary, and a new Heard knock column in trip CSVs.
+
 ## 0.6.1 (2026-12-02)
 ### Changed
 * Fuel tile is now Range: gallons left are estimated from fuel burned since your last full fill up (the 2014 Tacoma doesn't report fuel level over OBD). Tap the tile to log a fill up.

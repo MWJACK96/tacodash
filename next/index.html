@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0d10">
+<title>TacoDash</title>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="title">TACOMA <span style="color:var(--warn);font-size:12px;letter-spacing:.06em">TEST</span></span>
+    <span class="pill" id="connPill"><span class="dot" id="connDot"></span><span id="connText">Not connected</span></span>
+    <button class="pill" id="recBtn" onclick="Rec.toggle()" style="color:var(--text);cursor:pointer"><span class="dot" id="recDot" style="background:var(--bad)"></span><span id="recText">Record</span></button>
+    <span class="odo" id="odo">0 mi</span>
+    <span class="clock" id="clock"></span>
+  </header>
+
+  <main>
+    <!-- DRIVE -->
+    <section class="page active" id="p-drive">
+      <div id="driveBanner"></div>
+      <div class="grid g2" style="margin-bottom:12px">
+        <div class="tile big" id="t-coolant"><div class="lab">COOLANT</div><div class="val"><span>--</span><span class="unit">°F</span></div><div class="sub">Normal 190 to 205</div></div>
+        <div class="tile big" id="t-trans"><div class="lab">TRANS FLUID</div><div class="val"><span>--</span><span class="unit">°F</span></div><div class="sub" id="transSub">Detecting…</div></div>
+      </div>
+      <div class="grid g4">
+        <div class="tile" id="t-volts"><div class="lab">BATTERY</div><div class="val"><span>--</span><span class="unit">V</span></div></div>
+        <div class="tile" id="t-speed"><div class="lab">SPEED</div><div class="val"><span>--</span><span class="unit">mph</span></div></div>
+        <div class="tile" id="t-mpg"><div class="lab">MPG (TRIP)</div><div class="val"><span>--</span></div><div class="sub" id="mpgSub">Now --</div></div>
+        <div class="tile" id="t-fuel" onclick="App.logFill()" style="cursor:pointer"><div class="lab">RANGE</div><div class="val"><span>--</span><span class="unit">mi</span></div><div class="sub" id="rangeSub">Tap after a fill up to start</div></div>
+      </div>
+      <button class="hear" id="btnHear" onclick="Knock.heard()"><span id="hearText">I hear knock</span><small id="hearSub">Tap the moment you hear it</small></button>
+    </section>
+
+    <!-- ENGINE -->
+    <section class="page" id="p-engine">
+      <div class="grid g3">
+        <div class="tile" id="t-hp"><div class="lab">HORSEPOWER (EST.)</div><div class="val"><span>--</span><span class="unit">hp</span></div><div class="sub" id="hpSub">Peak this drive --</div></div>
+        <div class="tile" id="t-tq"><div class="lab">TORQUE (EST.)</div><div class="val"><span>--</span><span class="unit">lb·ft</span></div><div class="sub">Rated 266 at 4,000 rpm</div></div>
+        <div class="tile" id="t-timing"><div class="lab">IGNITION TIMING</div><div class="val"><span>--</span><span class="unit">°</span></div><div class="sub" id="knockSub">Knock watch: 0 events</div></div>
+        <div class="tile" id="t-load"><div class="lab">ENGINE LOAD</div><div class="val"><span>--</span><span class="unit">%</span></div></div>
+        <div class="tile" id="t-iat"><div class="lab">INTAKE AIR</div><div class="val"><span>--</span><span class="unit">°F</span></div></div>
+        <div class="tile" id="t-trim1"><div class="lab">FUEL TRIM BANK 1</div><div class="val"><span>--</span><span class="unit">%</span></div><div class="sub" id="trim1Sub">short / long</div></div>
+        <div class="tile" id="t-trim2"><div class="lab">FUEL TRIM BANK 2</div><div class="val"><span>--</span><span class="unit">%</span></div><div class="sub" id="trim2Sub">short / long</div></div>
+        <div class="tile" id="t-maf"><div class="lab">AIRFLOW</div><div class="val"><span>--</span><span class="unit">g/s</span></div></div>
+        <div class="tile" id="t-tps"><div class="lab">THROTTLE</div><div class="val"><span>--</span><span class="unit">%</span></div></div>
+        <div class="tile" id="t-tconv"><div class="lab">TORQUE CONVERTER</div><div class="val"><span>--</span><span class="unit">°F</span></div></div>
+        <div class="tile" id="t-rpm"><div class="lab">RPM</div><div class="val"><span>--</span></div></div>
+      </div>
+      <p class="muted" style="margin-top:14px">Knock watch counts moments where timing drops below 0° under light to medium load with the engine warm. Frequent events on hot days point to the spark knock bulletin (T-SB-0044-14).</p>
+      <h2>DYNO</h2>
+      <div class="card">
+        <div class="muted" style="margin-bottom:10px">Estimate real horsepower from a full throttle pull. Use an empty, flat, straight road where it's legal and safe, or a closed course. Have a passenger run the phone.</div>
+        <div class="two"><div><label class="muted">Truck weight with people and cargo (lb)</label><input id="dynoWeight" type="number" inputmode="numeric"></div>
+          <div><label class="muted">&nbsp;</label><button style="width:100%" onclick="Dyno.open()">Start dyno run</button></div></div>
+        <div id="dynoLast" style="margin-top:12px"></div>
+      </div>
+      <h2>KNOCK EVENTS</h2>
+      <div id="knockList"></div>
+    </section>
+
+    <!-- HEALTH -->
+    <section class="page" id="p-health">
+      <div id="smogBox"></div>
+      <div id="dtcBanner"></div>
+      <h2>TROUBLE CODES</h2>
+      <table><thead><tr><th>CODE</th><th>TYPE</th><th>MEANING</th></tr></thead><tbody id="dtcBody"><tr><td colspan="3" class="muted">No data yet</td></tr></tbody></table>
+      <h2>READINESS MONITORS</h2>
+      <div class="card" style="padding:0" id="readyBox"><div class="mon muted">No data yet</div></div>
+      <h2>ENGINE SOFTWARE</h2>
+      <div class="card" style="padding:0" id="calBox"><div class="mon muted">No data yet</div></div>
+      <h2>FREEZE FRAME</h2>
+      <div class="card" style="padding:0" id="ffBox"><div class="mon muted">No data yet</div></div>
+      <div class="row"><button class="ghost" onclick="App.refreshHealth()">Refresh now</button><button onclick="Tech.share()">Share for technician</button></div>
+      <p class="muted">Share for technician bundles your VIN, engine software ID, codes, freeze frame, knock events and last recorded drive into one report.</p>
+      <p class="muted">Smog pre-check follows California BAR's published OBD pass/fail standards for 2000 and newer gasoline vehicles. It's a preview, not an official result.</p>
+    </section>
+
+    <!-- SERVICE -->
+    <section class="page" id="p-service">
+      <h2 style="margin-top:0">FUEL ECONOMY</h2>
+      <div class="grid g3" style="margin-bottom:10px">
+        <div class="tile" id="t-mpgTrip"><div class="lab">TRIP</div><div class="val"><span>--</span><span class="unit">mpg</span></div><div class="sub" id="tripSub"></div></div>
+        <div class="tile" id="t-mpgFill"><div class="lab">LAST TANK</div><div class="val"><span>--</span><span class="unit">mpg</span></div><div class="sub" id="fillSub">Log a fill up to measure</div></div>
+        <div class="tile" id="t-mpgLife"><div class="lab">LIFETIME</div><div class="val"><span>--</span><span class="unit">mpg</span></div><div class="sub" id="lifeSub"></div></div>
+      </div>
+      <div class="row">
+        <button onclick="App.logFill()">Log fill up</button>
+        <button class="ghost" onclick="App.resetTrip()">Reset trip</button>
+        <span class="muted" id="calSub"></span>
+      </div>
+      <h2>SERVICE</h2>
+      <div class="row">
+        <button class="ghost" onclick="App.promptOdo()">Set odometer</button>
+        <button class="ghost" onclick="App.addService()">Add item</button>
+        <span class="muted" id="odoSource"></span>
+      </div>
+      <div id="svcList"></div>
+    </section>
+
+    <!-- SETUP -->
+    <section class="page" id="p-setup">
+      <div class="card">
+        <div class="lab muted" style="margin-bottom:8px">YOUR TRUCK</div>
+        <div id="vehBox" class="muted"></div>
+        <div class="row" style="margin-top:10px"><button class="ghost" onclick="Wizard.open(0)">Edit truck info</button></div>
+      </div>
+      <div class="card">
+        <div class="row">
+          <button id="btnConnect" onclick="App.connect()">Connect OBD adapter</button>
+          <button class="ghost" onclick="App.connect(true)">Show all devices</button>
+          <button class="ghost" onclick="App.disconnect()">Disconnect</button>
+          <button class="ghost" id="btnDemo" onclick="App.toggleDemo()">Start demo</button>
+        </div>
+        <p class="muted" id="bleHelp"></p>
+      </div>
+      <div class="card">
+        <div class="row">
+          <button class="ghost" id="btnTheme" onclick="App.toggleTheme()">Day mode</button>
+          <button class="ghost" id="btnWake" onclick="App.toggleWake()">Keep screen on: off</button>
+          <button class="ghost" id="btnGps" onclick="App.toggleGps()">GPS backup: off</button>
+        </div>
+        <p class="muted">Night mode is the default and is easy on your eyes after dark. GPS backup adds miles when the adapter is not connected.</p>
+      </div>
+      <div class="card">
+        <div class="lab muted" style="margin-bottom:8px">ADAPTER CONSOLE (for testing Toyota commands)</div>
+        <div class="row"><input id="rawCmd" placeholder="e.g. 0105 or 2182" style="flex:1;min-width:160px"><button class="ghost" onclick="App.sendRaw()">Send</button></div>
+        <pre id="log"></pre>
+        <div class="row"><button class="ghost" onclick="App.copyLog()">Copy log</button></div>
+      </div>
+      <div class="card">
+        <div class="lab muted" style="margin-bottom:8px">TRIP UPLOAD</div>
+        <label class="muted">Upload address (from your Google Apps Script)</label>
+        <input id="syncUrl" placeholder="https://script.google.com/macros/s/.../exec" style="margin:4px 0 12px" onchange="Sync.saveCfg()">
+        <label class="muted">Upload key</label>
+        <input id="syncKey" placeholder="Same key as in the script" style="margin:4px 0 12px" onchange="Sync.saveCfg()">
+        <div class="row">
+          <button class="ghost" id="btnAutoRec" onclick="Sync.toggleAuto()">Auto record trips: on</button>
+          <button class="ghost" onclick="Sync.test()">Test upload</button>
+          <button class="ghost" onclick="Sync.flush(true)">Send waiting trips</button>
+        </div>
+        <p class="muted" id="syncStatus"></p>
+      </div>
+      <div class="card">
+        <div class="lab muted" style="margin-bottom:8px">LAST RECORDED DRIVE</div>
+        <div id="recBox" class="muted">No recordings yet. Tap Record at the top before a drive.</div>
+      </div>
+      <div class="card">
+        <div class="row">
+          <button class="ghost" onclick="App.exportData()">Export data</button>
+          <button class="ghost" onclick="App.importData()">Import data</button>
+          <button class="danger" onclick="App.resetAll()">Reset everything</button>
+        </div>
+        <p class="muted">Your mileage and service history live only on this tablet. Export now and then as a backup.</p>
+      </div>
+    </section>
+  </main>
+
+  <nav>
+    <button class="active" data-p="drive">Drive</button>
+    <button data-p="engine">Engine</button>
+    <button data-p="health">Health</button>
+    <button data-p="service">Service</button>
+    <button data-p="setup">Setup</button>
+  </nav>
+</div>
+
+<div id="wizard"></div>
+<div class="modal" id="modal"><div class="card" id="modalCard"></div></div>
+
+<script src="js/core.js"></script>
+<script src="js/bluetooth.js"></script>
+<script src="js/pids.js"></script>
+<script src="js/diagnostics.js"></script>
+<script src="js/calculations.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/screens.js"></script>
+<script src="js/app.js"></script>
+<script src="js/recorder.js"></script>
+<script src="js/wizard.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
