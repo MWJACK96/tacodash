@@ -79,7 +79,7 @@ Raw trip files from these tests are in [`samples/`](../samples/). No GPS is reco
 ### Key finding: the knock software update is installed, and the truck still knocks
 This is the reason TacoDash exists, so it gets its own entry.
 
-Toyota bulletin **T‑SB‑0044‑14** addresses spark knock on this engine with an ECM software update. The calibration ID read from the truck over mode 09 is **`30480100`**, which confirms the update **was applied** (most likely around 2018 or 2019). The knock is still there.
+Toyota bulletin **T‑SB‑0044‑14** ([summary and official PDF](TSB-0044-14.md)) addresses spark knock on this engine with an ECM software update. The calibration ID read from the truck over mode 09 is **`30480100`**, which matches the bulletin's updated calibration for a 2013 to 2014 4WD automatic and confirms the update **was applied** (most likely around 2018 or 2019). The knock is still there.
 
 **What this rules out**
 * The software update was never installed (confirmed installed)

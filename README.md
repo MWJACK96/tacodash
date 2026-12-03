@@ -18,7 +18,7 @@
 
 ## Why this exists
 
-My 2014 Tacoma has a spark knock issue covered by a Toyota service bulletin. Diagnosing it meant answering questions the dashboard can't: Is the engine actually pulling timing? Under what conditions? Was the software update ever applied? What's the transmission temperature (the truck has no gauge for it)?
+My 2014 Tacoma has a spark knock issue covered by a Toyota service bulletin ([T‑SB‑0044‑14](docs/TSB-0044-14.md)). Diagnosing it meant answering questions the dashboard can't: Is the engine actually pulling timing? Under what conditions? Was the software update ever applied? What's the transmission temperature (the truck has no gauge for it)?
 
 Off the shelf scanner apps answer some of that, behind subscriptions, ads and logins. TacoDash answers all of it in one place, keeps the data on your phone, and packages it into a report you can hand to a technician.
 
