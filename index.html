@@ -240,6 +240,7 @@
         <div class="lab muted" style="margin-bottom:8px">ADAPTER CONSOLE (for testing Toyota commands)</div>
         <div class="row"><input id="rawCmd" placeholder="e.g. 0105 or 2182" style="flex:1;min-width:160px"><button class="ghost" onclick="App.sendRaw()">Send</button></div>
         <pre id="log"></pre>
+        <div class="row"><button class="ghost" onclick="App.copyLog()">Copy log</button></div>
       </div>
       <div class="card">
         <div class="lab muted" style="margin-bottom:8px">TRIP UPLOAD</div>
@@ -309,11 +310,14 @@ const DEFAULT_SERVICES = [
   {key:"plugs",   name:"Spark plugs",           miles:120000, months:null},
 ];
 // Common BLE service UUIDs used by OBD adapters (OBDLink CX, Vgate, Veepeak, generic clones)
-const BLE_SERVICES = [
+const u16 = n => "0000"+n.toString(16).padStart(4,"0")+"-0000-1000-8000-00805f9b34fb";
+const errText = e => !e ? "unknown error" : typeof e === "string" ? e : (e.message || e.name || (()=>{ try{ return JSON.stringify(e); }catch(_){ return String(e); } })() || String(e));
+const BLE_SERVICES_RAW = [
   0xfff0, 0xffe0, 0x18f0, 0xae00, 0xbeef,
   "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
   "0000fff0-0000-1000-8000-00805f9b34fb",
 ];
+const BLE_SERVICES = [...new Set(BLE_SERVICES_RAW.map(x => typeof x === "number" ? u16(x) : x.toLowerCase()))];
 // Toyota specific transmission temperature candidates (community documented, 2nd gen Tacoma A750)
 // f(bytes) returns °F. Byte index 0 = first data byte after "61 xx".
 const TT = v => ((v * 7 / 100) - 400) / 10;
@@ -381,23 +385,47 @@ class Elm {
   async connect(){
     const BT = navigator.bluetooth || navigator.webble;
     if(!BT) throw new Error("This browser has no Bluetooth support. On iPhone or iPad, use the Bluefy browser or turn on the WebBLE Safari extension. On Android, use Chrome.");
-    this.dev = await BT.requestDevice({acceptAllDevices:true, optionalServices:BLE_SERVICES});
-    this.dev.addEventListener("gattserverdisconnected", () => App.onDisconnected());
+    this.step = "opening the Bluetooth list";
+    log("Step 1: opening Bluetooth device list");
+    try{
+      this.dev = await BT.requestDevice({acceptAllDevices:true, optionalServices:BLE_SERVICES});
+    }catch(e){
+      if(e && e.name === "NotFoundError") throw e;   // user closed the list
+      log("Device list (all devices) failed: "+errText(e)+". Retrying with name filters");
+      this.dev = await BT.requestDevice({filters:[{namePrefix:"V"},{namePrefix:"IOS"},{namePrefix:"iOS"},{namePrefix:"OBD"},{namePrefix:"Vgate"}], optionalServices:BLE_SERVICES});
+    }
+    log("Picked: "+(this.dev.name||"(no name)"));
+    try{ this.dev.addEventListener("gattserverdisconnected", () => App.onDisconnected()); }catch(e){ log("No disconnect events: "+errText(e)); }
+    this.step = "connecting to the adapter";
+    log("Step 2: connecting");
     const server = await this.dev.gatt.connect();
+    this.step = "finding the data channel";
+    log("Step 3: looking for the data channel");
     let services = [];
-    try { services = await server.getPrimaryServices(); } catch(e){}
+    try { services = await server.getPrimaryServices(); log("Services: "+services.map(x=>x.uuid).join(", ")); }
+    catch(e){ log("List all services failed: "+errText(e)+". Trying known ones"); }
+    if(!services.length){
+      for(const u of BLE_SERVICES){
+        try{ services.push(await server.getPrimaryService(u)); log("Found service "+u); }catch(e){}
+      }
+    }
     for(const svc of services){
       let chars = [];
-      try { chars = await svc.getCharacteristics(); } catch(e){ continue; }
-      const notify = chars.find(c => c.properties.notify || c.properties.indicate);
-      const write  = chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
+      try { chars = await svc.getCharacteristics(); } catch(e){ log("Chars on "+svc.uuid+" failed: "+errText(e)); continue; }
+      log(svc.uuid+": "+chars.map(c=>c.uuid.slice(4,8)+"["+["notify","indicate","write","writeWithoutResponse"].filter(k=>c.properties[k]).join("/")+"]").join(" "));
+      const both = chars.find(c => (c.properties.notify||c.properties.indicate) && (c.properties.write||c.properties.writeWithoutResponse));
+      const notify = both || chars.find(c => c.properties.notify || c.properties.indicate);
+      const write  = both || chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
       if(notify && write){ this.rx = notify; this.tx = write; log("Using service "+svc.uuid); break; }
     }
-    if(!this.rx) throw new Error("Connected, but could not find the adapter's data channel. Is this a BLE OBD adapter?");
+    if(!this.rx) throw new Error("Connected, but couldn't find the adapter's data channel. Copy the log on the Setup tab and send it to Claude.");
+    this.step = "starting the data stream";
+    log("Step 4: starting notifications");
     await this.rx.startNotifications();
     this.rx.addEventListener("characteristicvaluechanged", e => this.onData(e.target.value));
-    // Init sequence
-    await this.cmd("ATZ", 4000);
+    this.step = "talking to the adapter";
+    log("Step 5: adapter init");
+    const z = await this.cmd("ATZ", 4000); log("ATZ: "+z.replace(/[\r\n]+/g," "));
     for(const c of ["ATE0","ATL0","ATS0","ATH0","ATAT1","ATSP0"]) await this.cmd(c, 2000);
     await this.cmd("0100", 8000);   // forces protocol search
     this.ready = true;
@@ -1146,8 +1174,9 @@ const App = {
       else if(S.autoRec !== false && !Rec.on) Rec.start(true);
       this.loop();
     }catch(e){
-      this.setConn("Not connected", "err"); log("Connect failed: "+e.message);
-      if(e.name !== "NotFoundError") this.alert("Couldn't connect", e.message);
+      const msg = errText(e), where = this.elm && this.elm.step ? " while "+this.elm.step : "";
+      this.setConn("Not connected", "err"); log("Connect failed"+where+": "+msg);
+      if(!(e && e.name === "NotFoundError")) this.alert("Couldn't connect", `${msg}${where ? "<br><br>Failed"+where+"." : ""}<br><br>On the Setup tab, tap <b>Copy log</b> and send it to Claude.`);
     }
   },
   disconnect(){ if(this.elm) this.elm.disconnect(); this.onDisconnected(); },
@@ -1218,6 +1247,12 @@ const App = {
     render();
   },
 
+  async copyLog(){
+    const text = "TacoDash log ("+navigator.userAgent+")\n"+logLines.join("\n");
+    try{ await navigator.clipboard.writeText(text); this.alert("Copied", "Log copied. Paste it into Claude."); }
+    catch(e){ const r = document.createRange(); r.selectNodeContents($("log")); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      this.alert("Select and copy", "Your browser blocked auto copy. The log is selected; long press it and choose Copy."); }
+  },
   async sendRaw(){
     const c = $("rawCmd").value.trim().toUpperCase();
     if(!c) return;
