@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://mwjack96.github.io/tacodash/?demo"><img alt="Live demo" src="https://img.shields.io/badge/demo-live-5aa9ff?style=for-the-badge"></a>
-  <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-f5b13d?style=for-the-badge">
+  <a href="docs/FIELD_TESTS.md"><img alt="Status: field testing" src="https://img.shields.io/badge/status-field%20testing-f5b13d?style=for-the-badge"></a>
   <img alt="Platform" src="https://img.shields.io/badge/iPhone%20%7C%20Android-Web%20Bluetooth-3ecf8e?style=for-the-badge">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-8b96a3?style=for-the-badge"></a>
 </p>
@@ -58,6 +58,24 @@ Off the shelf scanner apps answer some of that, behind subscriptions, ads and lo
   </tr>
 </table>
 
+## Field testing
+
+TacoDash is now running on the real truck. Every test, what broke, and what got fixed is logged in **[docs/FIELD_TESTS.md](docs/FIELD_TESTS.md)**, with charts and the [raw trip files](samples/).
+
+| Works on the truck | Not yet tested on the truck |
+|---|---|
+| ✅ iPhone Bluetooth connect (Bluefy + Vgate iCar Pro BLE) | ⏳ Knock detection |
+| ✅ VIN and calibration ID | ⏳ Smog pre-check |
+| ✅ Live engine data, about 1 sample per second | ⏳ Dyno |
+| ✅ Fuel trims, both banks | ⏳ MPG and Range accuracy (needs a fill up) |
+| ✅ Trans fluid and torque converter temps (Toyota PID 2182) | ⏳ Freeze frame and technician report |
+| ✅ Battery voltage, which caught a real charging problem on the first drive | |
+| ✅ Auto record and Google Drive upload | |
+
+<p align="center"><img src="docs/field-tests/engine-start-voltage.png" alt="Battery voltage through an engine start, from a real test" width="90%"></p>
+
+Watch the repo (Watch → Custom → Releases) to get notified when new versions and test results land.
+
 ## Try it
 
 **No hardware needed:** open the [live demo](https://mwjack96.github.io/tacodash/?demo) on any device. It runs on simulated data.
@@ -105,7 +123,7 @@ flowchart LR
 
 | Vehicle | Status |
 |---|---|
-| 2012 to 2015 Toyota Tacoma 4.0L V6 (1GR-FE), A750 automatic | 🟡 Primary target, live vehicle testing in progress |
+| 2012 to 2015 Toyota Tacoma 4.0L V6 (1GR-FE), A750 automatic | 🟡 Primary target, field testing in progress ([log](docs/FIELD_TESTS.md)) |
 | 2025 Toyota 4Runner 2.4L turbo | 🔵 Planned (boost gauge, new transmission PIDs) |
 | Any OBD2 vehicle (1996+ US) | ⚪ Standard data and codes should work. Toyota specific features won't. |
 
@@ -119,7 +137,9 @@ Tested it on another vehicle? [Open an issue](../../issues) with your results.
 - [x] Knock snapshots, freeze frame and technician report
 - [x] Horsepower, torque and virtual dyno
 - [x] Automatic trip recording with upload to your own Google Drive and email alerts
-- [ ] Live vehicle validation on the 2014 Tacoma
+- [x] First live connection and drives on the 2014 Tacoma
+- [ ] Full field validation (knock, smog, dyno, MPG) on the 2014 Tacoma
+- [ ] Battery voltage calibration setting
 - [ ] "I hear it" button to tag knock events by ear
 - [ ] Native iPhone app (Capacitor): auto connect, background recording, alerts
 - [ ] CarPlay Live Activity and widget

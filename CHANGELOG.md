@@ -6,6 +6,10 @@
 ### Fixed
 * iPhone Bluetooth connect: full service UUIDs, fallback discovery, readable errors, Copy log
 * Bluetooth picker shows only OBD adapters, with a Show all devices fallback
+### Docs
+* Field test log with charts from the first real drives (`docs/FIELD_TESTS.md`)
+* Sample trip files (`samples/`)
+* README field testing section and status
 
 ## 0.6.0 (2026-12-01)
 ### Added
