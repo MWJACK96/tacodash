@@ -223,6 +223,7 @@
       <div class="card">
         <div class="row">
           <button id="btnConnect" onclick="App.connect()">Connect OBD adapter</button>
+          <button class="ghost" onclick="App.connect(true)">Show all devices</button>
           <button class="ghost" onclick="App.disconnect()">Disconnect</button>
           <button class="ghost" id="btnDemo" onclick="App.toggleDemo()">Start demo</button>
         </div>
@@ -382,17 +383,25 @@ function log(msg){
 class Elm {
   constructor(){ this.dev=null; this.tx=null; this.rx=null; this.buf=""; this.pending=null; this.queue=Promise.resolve(); this.ready=false; }
 
-  async connect(){
+  async connect(showAll){
     const BT = navigator.bluetooth || navigator.webble;
     if(!BT) throw new Error("This browser has no Bluetooth support. On iPhone or iPad, use the Bluefy browser or turn on the WebBLE Safari extension. On Android, use Chrome.");
     this.step = "opening the Bluetooth list";
-    log("Step 1: opening Bluetooth device list");
+    // Default: show only OBD adapters (Vgate broadcasts as IOS-Vlink). "Show all devices" skips the filter.
+    const ADAPTER_FILTERS = [{namePrefix:"IOS-Vlink"},{namePrefix:"IOS-"},{namePrefix:"iOS-"},{namePrefix:"Vgate"},{namePrefix:"vLink"},
+      {namePrefix:"V-LINK"},{namePrefix:"OBD"},{namePrefix:"OBDII"},{namePrefix:"ELM"},{namePrefix:"Veepeak"},{namePrefix:"VEEPEAK"},
+      {services:[u16(0x18f0)]},{services:[u16(0xfff0)]},{services:[u16(0xffe0)]},{services:["e7810a71-73ae-499d-8c15-faa9aef0c3f2"]}];
+    log("Step 1: opening Bluetooth device list" + (showAll ? " (all devices)" : " (OBD adapters only)"));
     try{
-      this.dev = await BT.requestDevice({acceptAllDevices:true, optionalServices:BLE_SERVICES});
+      this.dev = showAll
+        ? await BT.requestDevice({acceptAllDevices:true, optionalServices:BLE_SERVICES})
+        : await BT.requestDevice({filters:ADAPTER_FILTERS, optionalServices:BLE_SERVICES});
     }catch(e){
       if(e && e.name === "NotFoundError") throw e;   // user closed the list
-      log("Device list (all devices) failed: "+errText(e)+". Retrying with name filters");
-      this.dev = await BT.requestDevice({filters:[{namePrefix:"V"},{namePrefix:"IOS"},{namePrefix:"iOS"},{namePrefix:"OBD"},{namePrefix:"Vgate"}], optionalServices:BLE_SERVICES});
+      log("Device list failed: "+errText(e)+". Retrying with "+(showAll ? "adapter filters" : "all devices"));
+      this.dev = showAll
+        ? await BT.requestDevice({filters:ADAPTER_FILTERS, optionalServices:BLE_SERVICES})
+        : await BT.requestDevice({acceptAllDevices:true, optionalServices:BLE_SERVICES});
     }
     log("Picked: "+(this.dev.name||"(no name)"));
     try{ this.dev.addEventListener("gattserverdisconnected", () => App.onDisconnected()); }catch(e){ log("No disconnect events: "+errText(e)); }
@@ -1151,7 +1160,7 @@ const App = {
     $("btnGps").textContent = "GPS backup: " + (S.gps?"on":"off");
     if(S.gps) startGps();
     $("bleHelp").textContent = (navigator.bluetooth || navigator.webble)
-      ? "Turn the key to ON, then tap Connect and pick your adapter from the list."
+      ? "Turn the key to ON, then tap Connect and pick IOS-Vlink (your Vgate). Adapter not listed? Tap Show all devices."
       : "This browser can't use Bluetooth. On iPhone or iPad, open this page in the free Bluefy browser, or turn on the WebBLE Safari extension. On Android, use Chrome. Demo mode works anywhere.";
     $("modal").onclick = e => { if(e.target.id==="modal") this.closeModal(); };
     setInterval(render, 1000); render();
@@ -1161,12 +1170,12 @@ const App = {
 
   setConn(text, cls){ $("connText").textContent = text; $("connDot").className = "dot "+(cls||""); },
 
-  async connect(){
+  async connect(showAll){
     if(this.mode==="demo") this.toggleDemo();
     try{
       this.setConn("Connecting…");
       this.elm = new Elm();
-      const name = await this.elm.connect();
+      const name = await this.elm.connect(showAll === true);
       this.mode = "obd"; this.setConn(name, "on"); log("Connected to "+name);
       await this.readVin();
       this.trans = await detectTrans(this.elm);
