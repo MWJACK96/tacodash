@@ -26,7 +26,7 @@ Off the shelf scanner apps answer some of that, behind subscriptions, ads and lo
 
 | | |
 |---|---|
-| **📊 Live dashboard** | Coolant, transmission fluid and torque converter temps, battery voltage, speed, RPM, fuel level and range. Tiles turn amber or red when something's off. |
+| **📊 Live dashboard** | Coolant, transmission fluid and torque converter temps, battery voltage, speed, RPM, and driving range (estimated from fuel burned since your last fill up, since the Tacoma doesn't report fuel level over OBD). Tiles turn amber or red when something's off. |
 | **🔧 Engine deep dive** | Fuel trims for both banks, ignition timing, airflow, throttle, intake temp, plus estimated horsepower and torque against the factory curve. |
 | **💥 Knock watch** | Flags moments when the engine pulls timing below zero under light load, and saves a snapshot of the conditions each time. |
 | **🩺 Health and smog** | Stored, pending and permanent trouble codes in plain English, freeze frame data, readiness monitors, and a pass/fail smog pre-check built on California BAR's published OBD rules. |

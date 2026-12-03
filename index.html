@@ -143,7 +143,7 @@
         <div class="tile" id="t-volts"><div class="lab">BATTERY</div><div class="val"><span>--</span><span class="unit">V</span></div></div>
         <div class="tile" id="t-speed"><div class="lab">SPEED</div><div class="val"><span>--</span><span class="unit">mph</span></div></div>
         <div class="tile" id="t-mpg"><div class="lab">MPG (TRIP)</div><div class="val"><span>--</span></div><div class="sub" id="mpgSub">Now --</div></div>
-        <div class="tile" id="t-fuel"><div class="lab">FUEL</div><div class="val"><span>--</span><span class="unit">%</span></div></div>
+        <div class="tile" id="t-fuel" onclick="App.logFill()" style="cursor:pointer"><div class="lab">RANGE</div><div class="val"><span>--</span><span class="unit">mi</span></div><div class="sub" id="rangeSub">Tap after a fill up to start</div></div>
       </div>
     </section>
 
@@ -1038,13 +1038,17 @@ function render(){
   const vLow = running ? LIMITS.voltsLowRun : LIMITS.voltsLowOff;
   setTile("t-volts", L.volts, 1, L.volts==null?null: (L.volts<vLow-0.6||L.volts>LIMITS.voltsHigh)?"bad": L.volts<vLow?"warn":null);
   setTile("t-speed", L.mph, 0); setTile("t-rpm", L.rpm, 0);
-  setTile("t-fuel", L.fuel, 0, L.fuel!=null && L.fuel<12 ? "warn" : null);
   const F = S.fuel;
   const lf0 = F.fills[F.fills.length-1];
   const mpgBest = lf0 ? lf0.mpg : mpgOf(F.lifeMi, F.lifeGal) || mpgOf(F.tripMi, F.tripGal);
-  let fuelSub = $("t-fuel").querySelector(".sub");
-  if(!fuelSub){ fuelSub = document.createElement("div"); fuelSub.className="sub"; $("t-fuel").appendChild(fuelSub); }
-  fuelSub.textContent = L.fuel!=null && mpgBest ? `About ${Math.round(L.fuel/100*S.vehicle.tank*mpgBest)} mi range` : "";
+  // Range: the truck does not report fuel level, so count gallons burned since the last full fill up
+  const tank = +S.vehicle.tank || 21.1;
+  let galLeft = null, how = "";
+  if(L.fuel != null){ galLeft = L.fuel/100*tank; how = `${Math.round(L.fuel)}% in tank`; }
+  else if(F.fillOdo != null){ galLeft = Math.max(0, tank - F.fillGal); how = `About ${galLeft.toFixed(1)} of ${tank} gal left`; }
+  const range = galLeft != null && mpgBest ? galLeft * mpgBest : null;
+  setTile("t-fuel", range, 0, range!=null && galLeft < tank*0.15 ? "warn" : null);
+  $("rangeSub").textContent = range==null ? (F.fillOdo==null ? "Tap after a fill up to start" : "Drive a bit to learn your MPG") : how;
   const V = S.vehicle, vy = V.vinRead ? VIN_YEARS[V.vinRead[9]] : null;
   $("vehBox").innerHTML = `<b style="color:var(--text);font-size:17px">${V.name?V.name+" · ":""}${V.year} ${V.model}</b><br>
     ${V.engine} · ${V.trans} · ${V.drive}<br>

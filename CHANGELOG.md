@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.1 (2026-12-02)
+### Changed
+* Fuel tile is now Range: gallons left are estimated from fuel burned since your last full fill up (the 2014 Tacoma doesn't report fuel level over OBD). Tap the tile to log a fill up.
+### Fixed
+* iPhone Bluetooth connect: full service UUIDs, fallback discovery, readable errors, Copy log
+* Bluetooth picker shows only OBD adapters, with a Show all devices fallback
+
 ## 0.6.0 (2026-12-01)
 ### Added
 * Auto record: every drive records itself when the adapter connects (trips under a minute are skipped)
