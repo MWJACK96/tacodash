@@ -61,6 +61,8 @@ S.vehicle = Object.assign({setup:false, name:"", year:"2014", model:"Toyota Taco
 S.dyno = S.dyno || [];
 S.knockLog = S.knockLog || [];
 S.freeze = S.freeze || null;
+// Battery voltage calibration: added to the adapter's reading (the adapter measures at the OBD port, which can read low)
+S.voltsCal = Object.assign({offset:0, at:null, how:""}, S.voltsCal||{});
 S.fuel = Object.assign({tripGal:0, tripMi:0, lifeGal:0, lifeMi:0, fillGal:0, fillMi:0, fillOdo:null, cal:1, fills:[]}, S.fuel||{});
 function save(){ store.set("state", S); }
 

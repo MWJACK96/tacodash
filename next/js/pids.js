@@ -38,7 +38,10 @@ async function readPid(elm, code){
 async function readVolts(elm){
   const r = await elm.cmd("ATRV");
   const m = r.match(/(\d+(\.\d+)?)\s*V/i);
-  if(m) L.volts = parseFloat(m[1]);
+  if(m){
+    L.voltsRaw = parseFloat(m[1]);
+    L.volts = +(L.voltsRaw + (S.voltsCal.offset || 0)).toFixed(2);
+  }
 }
 
 /* =====================================================================

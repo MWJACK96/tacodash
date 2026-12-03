@@ -5,6 +5,7 @@
 * App split into job files (Bluetooth, truck data, diagnostics, calculations, screens, recorder, setup). Same behavior, easier to work on. See `next/README.md`.
 ### Added
 * **I hear knock** button on the Drive tab. Tap it the moment you hear knock. It saves the conditions, then checks timing from 10 seconds before to 5 seconds after and tells you whether the ECU pulled timing.
+* **Battery voltage calibration** (Setup tab): match the Battery tile to a real tester once and every reading is corrected. Trip CSVs add a raw adapter voltage column.
 * Heard knock events in the knock list, technician report, knock CSV, drive summary, and a new Heard knock column in trip CSVs.
 
 ## 0.6.1 (2026-12-02)

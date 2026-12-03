@@ -10,5 +10,6 @@ Sync.init();
 Rec.init();
 Knock.render();
 Knock.init();
+App.renderVoltsCal();
 Dyno.renderLast();
 if(!S.vehicle.setup && !new URLSearchParams(location.search).has("demo")) Wizard.open(0);

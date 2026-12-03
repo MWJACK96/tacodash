@@ -174,6 +174,29 @@ const App = {
       F.fillGal = 0; F.fillMi = 0; F.fillOdo = S.odo; save(); render();
     });
   },
+  calibrateVolts(){
+    const raw = App.mode==="obd" && L.voltsRaw!=null ? L.voltsRaw : null;
+    this.form("Battery voltage calibration", [
+      {id:"t", label: raw!=null ? `Real tester or meter reading right now (adapter reads ${raw.toFixed(2)} V)` : "Real tester reading (connect the adapter first to use this)", type:"number", value:""},
+      {id:"o", label:"Or set the offset directly, in volts (added to every reading)", type:"number", value:S.voltsCal.offset},
+    ], v => {
+      const t = parseFloat(v.t), o = parseFloat(v.o);
+      let off, how;
+      if(raw!=null && t > 8 && t < 17){ off = t - raw; how = `Matched to ${t.toFixed(2)} V tester reading`; }
+      else if(isFinite(o)){ off = o; how = "Set by hand"; }
+      else return;
+      if(Math.abs(off) > 2){ this.alert("Offset not changed", "That is more than a 2 V difference. Double check the reading and try again."); return; }
+      S.voltsCal.offset = +off.toFixed(2); S.voltsCal.how = how; S.voltsCal.at = new Date().toISOString();
+      if(L.voltsRaw!=null) L.volts = +(L.voltsRaw + S.voltsCal.offset).toFixed(2);
+      log(`Battery calibration: ${S.voltsCal.offset>=0?"+":""}${S.voltsCal.offset.toFixed(2)} V (${S.voltsCal.how})`);
+      save(); this.renderVoltsCal(); render();
+    });
+  },
+  renderVoltsCal(){
+    const el = $("voltsCalText"); if(!el) return;
+    const o = S.voltsCal.offset || 0;
+    el.textContent = o ? `Current offset: ${o>0?"+":""}${o.toFixed(2)} V. ${S.voltsCal.how||""}${S.voltsCal.at?", "+new Date(S.voltsCal.at).toLocaleDateString():""}.` : "No offset set. The Battery tile shows the adapter's raw reading.";
+  },
   resetTrip(){ S.fuel.tripGal = 0; S.fuel.tripMi = 0; save(); render(); },
   promptOdo(){
     this.form("Set odometer", [{id:"o", label:"Miles on your dash", type:"number", value:Math.round(S.odo)}],

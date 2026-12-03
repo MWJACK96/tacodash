@@ -69,7 +69,7 @@ TacoDash is now running on the real truck. Every test, what broke, and what got 
 | ✅ Live engine data, about 1 sample per second | ⏳ Dyno |
 | ✅ Fuel trims, both banks | ⏳ MPG and Range accuracy (needs a fill up) |
 | ✅ Trans fluid and torque converter temps (Toyota PID 2182) | ⏳ Freeze frame and technician report |
-| ✅ Battery voltage, which caught a real charging problem on the first drive | |
+| ✅ Battery voltage, with a calibration setting (the adapter read about 0.8 V low against a dealer tester) | |
 | ✅ Calibration ID: confirmed the knock software update (TSB T‑SB‑0044‑14) **is installed**, and the truck still knocks. [Investigation](docs/FIELD_TESTS.md#key-finding-the-knock-software-update-is-installed-and-the-truck-still-knocks) | |
 | ✅ Auto record and Google Drive upload | |
 
@@ -140,7 +140,7 @@ Tested it on another vehicle? [Open an issue](../../issues) with your results.
 - [x] Automatic trip recording with upload to your own Google Drive and email alerts
 - [x] First live connection and drives on the 2014 Tacoma
 - [ ] Full field validation (knock, smog, dyno, MPG) on the 2014 Tacoma
-- [ ] Battery voltage calibration setting
+- [x] Battery voltage calibration setting (test build)
 - [ ] "I hear it" button to tag knock events by ear
 - [ ] Native iPhone app (Capacitor): auto connect, background recording, alerts
 - [ ] CarPlay Live Activity and widget

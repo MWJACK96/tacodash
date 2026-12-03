@@ -11,7 +11,7 @@ const REC_COLS = [
   ["time","Time"],["t","Seconds"],["odo","Odometer mi"],["mph","Speed mph"],["rpm","RPM"],["load","Load %"],["tps","Throttle %"],
   ["maf","Airflow g/s"],["coolant","Coolant F"],["iat","Intake air F"],["trans","Trans fluid F"],["tconv","Torque conv F"],
   ["timing","Timing deg"],["stft1","STFT B1 %"],["ltft1","LTFT B1 %"],["stft2","STFT B2 %"],["ltft2","LTFT B2 %"],
-  ["volts","Battery V"],["fuel","Fuel level %"],["mpgNow","Instant MPG"],["gph","Fuel gal/hr"],["knock","Knock events"],["heard","Heard knock"],
+  ["volts","Battery V"],["voltsRaw","Battery V adapter raw"],["fuel","Fuel level %"],["mpgNow","Instant MPG"],["gph","Fuel gal/hr"],["knock","Knock events"],["heard","Heard knock"],
 ];
 const Rec = {
   on:false, rows:[], t0:0, timer:null, startOdo:0, startGal:0, startKnock:0, last:null,

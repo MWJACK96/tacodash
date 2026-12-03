@@ -19,7 +19,7 @@ Raw trip files from these tests are in [`samples/`](../samples/). No GPS is reco
 | Live engine data (RPM, speed, load, airflow, temps, timing) | ✅ Working | About 1 sample per second |
 | Fuel trims, both banks | ✅ Working | Healthy, within ±10% |
 | Transmission fluid and torque converter temp | ✅ Working | Toyota enhanced PID `2182` |
-| Battery voltage | ✅ Working | Already caught a real charging issue (Test 4) |
+| Battery voltage | ✅ Working, with calibration | The adapter read about 0.8 V low against a dealer battery tester (Test 6). Calibration setting added |
 | Auto record and Google Drive upload | ✅ Working | Every test below uploaded on its own |
 | Fuel level | ❌ Not supported by this truck | Replaced with estimated Range (v0.6.1) |
 | Spark knock (TSB T‑SB‑0044‑14) | 🔍 Under investigation | Software update confirmed installed, knock still heard. See below |
@@ -74,7 +74,7 @@ Raw trip files from these tests are in [`samples/`](../samples/). No GPS is reco
 | After 2 minutes idle | 13.0 V | About 14 V |
 
 **Takeaways:** the alternator is producing some charge (voltage rose 1.6 V at start), but it stays well under the normal range, and the battery is deeply discharged. Already checked: battery under a year old, clean terminals, intact 140A ALT and 7.5A ALT‑S fuses, belt replaced April 2025, no battery light on the dash.
-**Next:** a free parts store charging system test, with TacoDash running at the same time to check the adapter's voltage reading against a real tester. If the adapter reads low, a voltage calibration setting gets added.
+**Update (Test 6):** a dealer battery test found the battery healthy and fully charged. The low readings here were most likely the adapter reading about 0.8 V low, not a charging problem.
 
 ### Key finding: the knock software update is installed, and the truck still knocks
 This is the reason TacoDash exists, so it gets its own entry.
@@ -94,6 +94,27 @@ Toyota bulletin **T‑SB‑0044‑14** ([summary and official PDF](TSB-0044-14.m
 
 **Plan:** record many drives, especially the conditions where the knock happens (light throttle climbs, lugging at low RPM, hot days), and capture a knock snapshot each time: RPM, load, timing, intake temp, coolant temp, and fuel trims on both banks. Then take the technician report to the dealer, showing the update is already installed and the knock happens anyway, with the data on when.
 
+## December 3, 2026
+
+### Test 5: first drive on the split build (22 minutes, 3.2 miles)
+**Goal:** prove the reorganized app (one file per job, at `/next/`) works on the truck, and try the new I hear knock button.
+**Result:** ✅ Connected in about 5 seconds, recorded 1,328 samples, uploaded to Drive automatically, no errors. The new Heard knock column was in the trip file.
+| Reading | Result |
+|---|---|
+| Coolant | Cold start at 73 °F, warmed to 187 °F |
+| Fuel trims (warm) | Bank 1 −1.4%, bank 2 +1.0%. Healthy |
+| Trans fluid | Stayed under 130 °F |
+| Knock watch | 1 event: timing dropped from 27° to −1° for one second at 31 mph, 1,230 rpm, 52% load |
+
+**About that knock event:** it happened at low rpm with light throttle, the condition the bulletin describes. But rpm jumped about 300 at the same speed one second later, which looks like a downshift, and the transmission briefly pulls timing during shifts. So this one is inconclusive. It's exactly the case the I hear knock button is for.
+
+### Test 6: dealer battery test vs. the adapter
+**Goal:** settle the low voltage readings from Tests 3 and 4.
+**Result:** Toyota dealer battery test (Midtronics style tester): **Good battery**, 100% charge, 100% health, **12.74 V**, **957 CCA measured vs. 750 rated**, internal resistance 3.13 mΩ.
+**What it means:** a fully charged battery after one 22 minute drive doesn't fit an alternator that can't charge. The adapter's last engine off reading was 11.9 V, which points to the adapter reading about **0.8 V low**. That's common: the adapter measures at the OBD port, behind wiring and a fuse, not at the battery. With that offset, the earlier readings become normal: about 12.2 V key on and about 13.8 to 14 V running.
+**Caveat:** the two readings were about 35 minutes apart, and the alternator wasn't tested with the engine running. A side by side reading with a multimeter will pin down the exact offset.
+**Change:** new **Battery voltage calibration** setting (Setup tab). Enter a real tester reading once and every reading is corrected. Trip files now keep both the corrected and the raw adapter voltage.
+
 ### Finding: no fuel level on this truck
 The 2014 Tacoma does not answer the standard fuel level request (`012F`), so the Fuel tile always showed `--`.
 **Change (v0.6.1):** the tile is now **Range**. After a full fill up is logged, the app subtracts the fuel burned (from the airflow sensor and fuel trims) from the 21.1 gallon tank and multiplies by real MPG.
@@ -101,7 +122,7 @@ The 2014 Tacoma does not answer the standard fuel level request (`012F`), so the
 ---
 
 ## Up next
-* Charging system test results, and adapter voltage accuracy
+* A side by side multimeter reading to pin down the exact voltage offset
 * First logged fill up, to check MPG and Range accuracy
 * A longer highway drive, for transmission temps under steady load
 * Smog pre-check on the truck

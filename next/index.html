@@ -127,6 +127,12 @@
         <p class="muted">Night mode is the default and is easy on your eyes after dark. GPS backup adds miles when the adapter is not connected.</p>
       </div>
       <div class="card">
+        <div class="lab muted" style="margin-bottom:8px">BATTERY VOLTAGE CALIBRATION</div>
+        <p class="muted">The adapter measures voltage at the OBD port, which can read lower than the battery itself. Match it to a real tester or multimeter once, and every reading is corrected.</p>
+        <p id="voltsCalText"></p>
+        <div class="row"><button class="ghost" onclick="App.calibrateVolts()">Calibrate</button></div>
+      </div>
+      <div class="card">
         <div class="lab muted" style="margin-bottom:8px">ADAPTER CONSOLE (for testing Toyota commands)</div>
         <div class="row"><input id="rawCmd" placeholder="e.g. 0105 or 2182" style="flex:1;min-width:160px"><button class="ghost" onclick="App.sendRaw()">Send</button></div>
         <pre id="log"></pre>
